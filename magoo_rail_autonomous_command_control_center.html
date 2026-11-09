@@ -39,30 +39,13 @@
     <!-- Chart.js for Telemetry -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        /* Custom scrollbar for control room HUD */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0f172a;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 3px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #475569;
-        }
-        .glow-green {
-            box-shadow: 0 0 15px rgba(34, 197, 94, 0.25);
-        }
-        .glow-cyan {
-            box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
-        }
-        .glow-red {
-            box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
-        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .glow-green { box-shadow: 0 0 15px rgba(34, 197, 94, 0.25); }
+        .glow-cyan { box-shadow: 0 0 15px rgba(6, 182, 212, 0.25); }
+        .glow-red { box-shadow: 0 0 15px rgba(239, 68, 68, 0.3); }
     </style>
 </head>
 <body class="h-full flex flex-col font-sans bg-slate-950 text-slate-100 antialiased overflow-x-hidden selection:bg-cyan-500 selection:text-slate-950">
@@ -75,7 +58,7 @@
             </div>
             <div>
                 <h1 class="font-bold text-lg tracking-wide text-slate-100 flex items-center gap-2">
-                    MR-ACCC <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono border border-cyan-500/30">v4.0 Paradigms</span>
+                    MR-ACCC
                 </h1>
                 <p class="text-xs text-slate-400">Magoo Rail Autonomous Command & Control Center</p>
             </div>
@@ -86,18 +69,12 @@
             <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-cyan-400 bg-slate-800 border border-slate-700 transition-all">
                 <i class="fa-solid fa-chart-line"></i> Live Dashboard
             </button>
-            <button onclick="switchTab('paradigms')" id="tab-paradigms" class="nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-all">
-                <i class="fa-solid fa-cubes"></i> Paradigm Inspector
-            </button>
             <button onclick="switchTab('advisor')" id="tab-advisor" class="nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-all">
                 <i class="fa-solid fa-brain"></i> AI Hazard Advisor
             </button>
-            <button onclick="switchTab('docs')" id="tab-docs" class="nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-all">
-                <i class="fa-solid fa-book text-emerald-400"></i> Technical Docs & Evidence
-            </button>
         </nav>
 
-        <!-- Global Status Indicator -->
+        <!-- Simulation Status Indicator -->
         <div class="flex items-center gap-4 text-xs font-mono">
             <div class="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="relative flex h-2.5 w-2.5">
@@ -137,23 +114,23 @@
                 </div>
 
                 <div class="flex items-center gap-4 text-xs font-mono bg-slate-950 px-4 py-2 rounded-lg border border-slate-800">
-                    <div><span class="text-slate-400">FPS / Speed:</span> <span class="text-cyan-400 font-bold">1 Tick/sec</span></div>
+                    <div><span class="text-slate-400">Interlocking Rule:</span> <span class="text-amber-400 font-bold">1 Train / Segment Max</span></div>
                     <div class="border-r border-slate-800 h-4"></div>
-                    <div><span class="text-slate-400">Active Trains:</span> <span id="dash-active-trains" class="text-emerald-400 font-bold">0</span></div>
+                    <div><span class="text-slate-400">Active Trains:</span> <span id="dash-active-trains" class="text-emerald-400 font-bold">2</span></div>
                     <div class="border-r border-slate-800 h-4"></div>
-                    <div><span class="text-slate-400">Lock Conflicts:</span> <span id="dash-lock-conflicts" class="text-rose-400 font-bold">0</span></div>
+                    <div><span class="text-slate-400">Database Sync:</span> <span id="dash-db-status" class="text-emerald-400 font-bold">Online</span></div>
                 </div>
             </div>
 
             <!-- Visual Rail Network & Canvas Section -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Track Visualizer (2 Cols) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Track Schematic Visualizer (2 Cols) -->
                 <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col justify-between space-y-4">
                     <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                         <h2 class="font-bold text-slate-200 flex items-center gap-2">
-                            <i class="fa-solid fa-route text-cyan-400"></i> Autonomous Rail Track Network Visualizer
+                            <i class="fa-solid fa-route text-cyan-400"></i> Mainline Railway Track Schematic (SEG-101 to SEG-104)
                         </h2>
-                        <span class="text-xs text-slate-400 font-mono">Loop Circuit • 4 Segments (SEG-101 to SEG-104)</span>
+                        <span class="text-xs text-slate-400 font-mono">Signaling & Headway Enforced</span>
                     </div>
 
                     <!-- Canvas Container -->
@@ -162,67 +139,39 @@
                     </div>
 
                     <!-- Interactive Track Block State Grid -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div id="block-card-SEG-101" class="p-3 bg-slate-950 rounded-lg border border-slate-800 transition-all">
-                            <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
-                                <span>SEG-101</span>
-                                <span id="lock-badge-SEG-101" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400">UNLOCKED</span>
-                            </div>
-                            <div class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                                <span id="status-indicator-SEG-101" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                                <span id="occupant-SEG-101" class="text-xs text-slate-300">Clear</span>
-                            </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-8 gap-3">
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-1</div>
+                            <div id="grid-status-SEG-1" class="text-xs font-semibold text-emerald-400">Clear</div>
                         </div>
-
-                        <div id="block-card-SEG-102" class="p-3 bg-slate-950 rounded-lg border border-slate-800 transition-all">
-                            <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
-                                <span>SEG-102</span>
-                                <span id="lock-badge-SEG-102" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400">UNLOCKED</span>
-                            </div>
-                            <div class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                                <span id="status-indicator-SEG-102" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                                <span id="occupant-SEG-102" class="text-xs text-slate-300">Clear</span>
-                            </div>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-2</div>
+                            <div id="grid-status-SEG-2" class="text-xs font-semibold text-emerald-400">Clear</div>
                         </div>
-
-                        <div id="block-card-SEG-103" class="p-3 bg-slate-950 rounded-lg border border-slate-800 transition-all">
-                            <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
-                                <span>SEG-103</span>
-                                <span id="lock-badge-SEG-103" class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30">SWITCH LOCKED</span>
-                            </div>
-                            <div class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                                <span id="status-indicator-SEG-103" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                                <span id="occupant-SEG-103" class="text-xs text-slate-300">Clear</span>
-                            </div>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-3</div>
+                            <div id="grid-status-SEG-3" class="text-xs font-semibold text-emerald-400">Clear</div>
                         </div>
-
-                        <div id="block-card-SEG-104" class="p-3 bg-slate-950 rounded-lg border border-slate-800 transition-all">
-                            <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
-                                <span>SEG-104</span>
-                                <span id="lock-badge-SEG-104" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400">UNLOCKED</span>
-                            </div>
-                            <div class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                                <span id="status-indicator-SEG-104" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                                <span id="occupant-SEG-104" class="text-xs text-slate-300">Clear</span>
-                            </div>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-4</div>
+                            <div id="grid-status-SEG-4" class="text-xs font-semibold text-emerald-400">Clear</div>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Live Speed Telemetry Graphs -->
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col justify-between">
-                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <h2 class="font-bold text-slate-200 flex items-center gap-2">
-                            <i class="fa-solid fa-gauge-high text-emerald-400"></i> Speed Telemetry Graph
-                        </h2>
-                        <span class="text-xs text-slate-400 font-mono">km/h vs Ticks</span>
-                    </div>
-                    <div class="h-52 my-auto relative">
-                        <canvas id="telemetryChart"></canvas>
-                    </div>
-                    <div class="text-xs text-slate-400 border-t border-slate-800 pt-3 flex justify-between font-mono">
-                        <span>Max Speed: 120 km/h</span>
-                        <span>Safety Limit: 100 km/h</span>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-5</div>
+                            <div id="grid-status-SEG-5" class="text-xs font-semibold text-emerald-400">Clear</div>
+                        </div>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-6</div>
+                            <div id="grid-status-SEG-6" class="text-xs font-semibold text-emerald-400">Clear</div>
+                        </div>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-7</div>
+                            <div id="grid-status-SEG-7" class="text-xs font-semibold text-emerald-400">Clear</div>
+                        </div>
+                        <div class="p-3 bg-slate-950 rounded-lg border border-slate-800">
+                            <div class="text-xs font-mono text-slate-400 mb-1">SEG-8</div>
+                            <div id="grid-status-SEG-8" class="text-xs font-semibold text-emerald-400">Clear</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -230,1007 +179,493 @@
             <!-- OOP Object Fleet Cards & Controls -->
             <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <h2 class="font-bold text-slate-200 flex items-center gap-2">
-                        <i class="fa-solid fa-train text-cyan-400"></i> Encapsulated OOP Train Instances (Fleet Inspector)
+                    <h2 class="font-bold text-slate-200 flex items-center gap-2 text-s font-mono">
+                        <i class="fa-solid fa-train text-cyan-400"></i>Fleet Inspector
                     </h2>
-                    <span class="text-xs text-slate-400">Interactive Dispatch & Overrides</span>
-                </div>
 
+                </div>
                 <div id="train-fleet-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <!-- Dynamic OOP Train Cards Populated via JS -->
                 </div>
             </div>
-        </div>
 
-        <!-- TAB 2: PARADIGM INSPECTOR -->
-        <div id="view-paradigms" class="tab-view hidden space-y-6">
-            
-            <!-- Grid for Paradigm Explanations & Live Tests -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                <!-- 1. OBJECT-ORIENTED PARADIGM (OOP) -->
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="p-1.5 bg-blue-500/20 text-blue-400 rounded-md text-xs font-mono border border-blue-500/30">PARADIGM 1</span>
-                            <h3 class="font-bold text-slate-100">Object-Oriented Programming (OOP)</h3>
+            <!-- LIVE MYSQL DATABASE TABLES SECTION -->
+            <div class="gap-6 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Trains Table View -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h2 class="font-bold text-slate-200 flex items-center gap-2 text-s font-mono">
+                                <i class="fa-solid fa-database text-cyan-400"></i> LIVE MYSQL: trains Table
+                            </h2>
                         </div>
-                        <span class="text-xs text-slate-400 font-mono">Classes & Encapsulation</span>
-                    </div>
-                    <p class="text-xs text-slate-300 leading-relaxed">
-                        Models real-world physical rail entities (<code>Train</code>, <code>TrackSegment</code>) as stateful JS Class instances. Internal state variables (e.g., speed, clearance status) are modified safely via encapsulated methods like <code>requestClearance()</code> and <code>moveAcross()</code> with validation checks preventing invalid states (e.g., negative speed).
-                    </p>
-
-                    <!-- Interactive Method Executor -->
-                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-3">
-                        <div class="text-xs font-mono text-cyan-400">Live Method Trigger: Train-101</div>
-                        <div class="flex flex-wrap gap-2">
-                            <button onclick="executeOOPAction('accelerate')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-mono rounded text-slate-200 border border-slate-700">.accelerate(15)</button>
-                            <button onclick="executeOOPAction('brake')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-mono rounded text-slate-200 border border-slate-700">.applyBrake(20)</button>
-                            <button onclick="executeOOPAction('invalidSpeed')" class="px-3 py-1.5 bg-rose-950 hover:bg-rose-900 text-xs font-mono rounded text-rose-300 border border-rose-800">.setSpeed(-50) [Invalid]</button>
-                        </div>
-                        <div id="oop-output-log" class="text-xs font-mono p-2.5 bg-slate-900 rounded border border-slate-800 text-slate-300 h-20 overflow-y-auto">
-                            > OOP Event Logger initialized...
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. IMPERATIVE PARADIGM -->
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-md text-xs font-mono border border-emerald-500/30">PARADIGM 2</span>
-                            <h3 class="font-bold text-slate-100">Imperative Programming</h3>
-                        </div>
-                        <span class="text-xs text-slate-400 font-mono">Explicit Tick Loop State Mutation</span>
-                    </div>
-                    <p class="text-xs text-slate-300 leading-relaxed">
-                        Manages real-time simulation step transitions. In each discrete time tick, the engine sequentially loops through trains, calculates physics acceleration/deceleration, mutates position step-by-step, and manages state transitions (WAITING, MOVING, STOPPED).
-                    </p>
-
-                    <!-- Interactive Loop Step Inspector -->
-                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-3">
-                        <div class="flex justify-between items-center text-xs font-mono">
-                            <span class="text-emerald-400">Tick Delta Inspection</span>
-                            <button onclick="ImperativeSim.step()" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px]">Execute Step Tick</button>
-                        </div>
-                        <pre id="imperative-step-log" class="text-[11px] font-mono p-2.5 bg-slate-900 rounded border border-slate-800 text-slate-300 h-20 overflow-y-auto overflow-x-hidden">
-                            Step Engine Ready. Press step or run simulation.
-                        </pre>
-                    </div>
-                </div>
-
-                <!-- 3. FUNCTIONAL PARADIGM -->
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4 lg:col-span-2">
-                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="p-1.5 bg-amber-500/20 text-amber-400 rounded-md text-xs font-mono border border-amber-500/30">PARADIGM 3</span>
-                            <h3 class="font-bold text-slate-100">Functional Programming (FP Pipeline)</h3>
-                        </div>
-                        <span class="text-xs text-slate-400 font-mono">Pure Transformation • Pure Functions • Immutability</span>
-                    </div>
-                    <p class="text-xs text-slate-300 leading-relaxed">
-                        Processes schedule optimization without modifying original state data. Implements pure functions (<code>map</code>, <code>filter</code>, <code>reduce</code>) to take raw delayed train schedules and return new recalculations with conflict-free buffered arrival times.
-                    </p>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <!-- Raw Schedule Data -->
-                        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                            <div class="text-xs font-mono text-rose-400 mb-2 flex items-center justify-between">
-                                <span>RAW INPUT DATA (Immutable Original)</span>
-                                <i class="fa-solid fa-lock"></i>
-                            </div>
-                            <pre id="fp-raw-schedule" class="text-[11px] font-mono text-slate-400 bg-slate-900 p-2 rounded h-40 overflow-auto"></pre>
-                        </div>
-
-                        <!-- Computed Conflict-Free Schedule -->
-                        <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
-                            <div class="text-xs font-mono text-emerald-400 mb-2 flex items-center justify-between">
-                                <span>PURE PIPELINE OUTPUT (Recalculated)</span>
-                                <button onclick="runFPPipeline()" class="px-2 py-0.5 bg-amber-600 hover:bg-amber-500 text-white rounded text-[10px]">Re-Run Pipeline</button>
-                            </div>
-                            <pre id="fp-transformed-schedule" class="text-[11px] font-mono text-slate-300 bg-slate-900 p-2 rounded h-40 overflow-auto"></pre>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. DECLARATIVE PARADIGM -->
-                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4 lg:col-span-2">
-                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="p-1.5 bg-cyan-500/20 text-cyan-400 rounded-md text-xs font-mono border border-cyan-500/30">PARADIGM 4</span>
-                            <h3 class="font-bold text-slate-100">Declarative Programming (Mock SQL & Safety Rule Engine)</h3>
-                        </div>
-                        <span class="text-xs text-slate-400 font-mono">Declarative 'What' vs Imperative 'How'</span>
-                    </div>
-                    <p class="text-xs text-slate-300 leading-relaxed">
-                        Evaluates railway safety specifications declaratively. Dispatchers write standard SQL query conditions or rule definitions to query active track segments without writing explicit manual loops.
-                    </p>
-
-                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-3">
-                        <div class="flex flex-col sm:flex-row gap-2">
-                            <input id="declarative-sql-input" type="text" value="SELECT segment_id FROM track_segments WHERE is_occupied = false AND switch_locked = true" class="flex-1 bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
-                            <button onclick="executeDeclarativeQuery()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs rounded transition-all flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-terminal"></i> Run Safety Query
-                            </button>
-                        </div>
-
-                        <!-- Safety Query Preset Shortcuts -->
-                        <div class="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
-                            <span>Presets:</span>
-                            <button onclick="setQueryPreset(1)" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 rounded border border-slate-800 text-[11px] text-slate-300">Clear & Unlocked Segments</button>
-                            <button onclick="setQueryPreset(2)" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 rounded border border-slate-800 text-[11px] text-slate-300">Locked Segments</button>
-                            <button onclick="setQueryPreset(3)" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 rounded border border-slate-800 text-[11px] text-slate-300">Occupied Segments</button>
-                        </div>
-
-                        <!-- Query Output Table -->
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-xs font-mono border-collapse">
                                 <thead>
                                     <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
-                                        <th class="p-2">SEGMENT ID</th>
-                                        <th class="p-2">IS OCCUPIED</th>
-                                        <th class="p-2">SWITCH LOCKED</th>
-                                        <th class="p-2">MAX SPEED (KM/H)</th>
-                                        <th class="p-2">AUTHORIZED STATUS</th>
+                                        <th class="p-2">TRAIN_ID</th>
+                                        <th class="p-2">SPEED</th>
+                                        <th class="p-2">SEGMENT</th>
+                                        <th class="p-2">STATUS</th>
                                     </tr>
                                 </thead>
-                                <tbody id="declarative-results-body" class="divide-y divide-slate-800 text-slate-300">
-                                    <!-- Dynamic SQL Results -->
+                                <tbody id="sql-trains-tbody" class="divide-y divide-slate-800 text-slate-300">
+                                    <tr><td colspan="4" class="p-3 text-slate-500 text-center">Loading trains from database...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Track Segments Table View -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h3 class="font-bold text-slate-200 flex items-center gap-2 text-s font-mono">
+                                <i class="fa-solid fa-database text-emerald-400"></i> LIVE MYSQL: track_segments Table
+                            </h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
+                                        <th class="p-2">SEGMENT_ID</th>
+                                        <th class="p-2">OCCUPIED</th>
+                                        <th class="p-2">LOCKED</th>
+                                        <th class="p-2">STATUS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sql-segments-tbody" class="divide-y divide-slate-800 text-slate-300">
+                                    <tr><td colspan="4" class="p-3 text-slate-500 text-center">Loading segments from database...</td></tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
                 </div>
-
-            </div>
+                <div class="grid pt-4">
+                    <button onclick="fetchLiveDatabaseTables()" class="px-2 py-2 bg-slate-800 hover:bg-slate-700 text-s rounded-xl text-slate-300 gap-2 text-s font-mono">
+                        <i class="fa-solid fa-rotate-right text-emerald-400"></i> Refresh SQL
+                    </button>
+                </div>
         </div>
 
         <!-- TAB 3: AI HAZARD ADVISOR -->
         <div id="view-advisor" class="tab-view hidden space-y-6">
             <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <div class="flex items-center gap-3">
-                        <div class="p-2 bg-indigo-950 border border-indigo-500/40 rounded-lg text-indigo-400 glow-cyan">
-                            <i class="fa-solid fa-robot text-lg"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-bold text-slate-100">AI Delay Mitigation & Hazard Advisor</h2>
-                            <p class="text-xs text-slate-400">Powered by Gemini 3.1 Flash / Smart Decision Engine</p>
-                        </div>
-                    </div>
-                    <span class="px-2.5 py-1 bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 text-xs font-mono rounded-full">Human Verification Required</span>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <!-- Hazard Trigger Controls -->
-                    <div class="space-y-4">
-                        <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-3">
-                            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Simulate Network Anomaly</h3>
-                            <div class="space-y-2">
-                                <label class="text-xs text-slate-400 block">Anomaly Preset:</label>
-                                <select id="ai-anomaly-select" class="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
-                                    <option value="signal_failure">Segment SEG-103 Signal Failure & Lock-up</option>
-                                    <option value="track_debris">Debris Detected on Segment SEG-102</option>
-                                    <option value="brake_overheat">Train Express-1 Brake Temperature Spike</option>
-                                    <option value="heavy_congestion">Peak Hour Congestion Delay (+15 Mins)</option>
-                                </select>
-                            </div>
-
-                            <button onclick="AIAdvisor.analyzeHazard()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/50">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i> Generate AI Rerouting Strategy
-                            </button>
-                        </div>
-
-                        <!-- System Telemetry Snapshot -->
-                        <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2 text-xs font-mono">
-                            <div class="text-slate-400 font-bold border-b border-slate-800 pb-1">LIVE ADVISOR TELEMETRY</div>
-                            <div class="flex justify-between"><span class="text-slate-500">Active Anomaly:</span> <span id="adv-anomaly-name" class="text-amber-400">None</span></div>
-                            <div class="flex justify-between"><span class="text-slate-500">Recommended Action:</span> <span id="adv-rec-action" class="text-slate-300">Nominal Operation</span></div>
-                            <div class="flex justify-between"><span class="text-slate-500">Dispatcher Status:</span> <span id="adv-dispatch-status" class="text-slate-400">Awaiting Analysis</span></div>
-                        </div>
-                    </div>
-
-                    <!-- AI Analysis Output Window -->
-                    <div class="lg:col-span-2 bg-slate-950 p-5 rounded-lg border border-slate-800 flex flex-col justify-between space-y-4 min-h-[320px]">
-                        <div class="space-y-3">
-                            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                                <span class="text-xs font-mono text-indigo-400 flex items-center gap-2">
-                                    <i class="fa-solid fa-brain"></i> Gemini Real-Time Advisory Reasoning Output
-                                </span>
-                                <span id="ai-loading-spinner" class="hidden text-xs text-indigo-400 flex items-center gap-2">
-                                    <i class="fa-solid fa-circle-notch animate-spin"></i> Analyzing...
-                                </span>
-                            </div>
-
-                            <!-- Formatted Markdown/Text Output -->
-                            <div id="ai-response-content" class="text-xs text-slate-300 leading-relaxed font-mono whitespace-pre-line space-y-2">
-                                Select a network anomaly and click "Generate AI Rerouting Strategy" to invoke real-time reasoning.
-                            </div>
-                        </div>
-
-                        <!-- Human Verification Action Buttons -->
-                        <div id="human-verification-bar" class="hidden border-t border-slate-800 pt-4 flex items-center justify-between flex-wrap gap-3">
-                            <span class="text-xs text-amber-400 font-medium flex items-center gap-1.5">
-                                <i class="fa-solid fa-shield-halved"></i> Dispatcher Override Verification Required
-                            </span>
-                            <div class="flex items-center gap-2">
-                                <button onclick="AIAdvisor.rejectAdvice()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-rose-400 border border-slate-700 rounded text-xs font-semibold transition-all">
-                                    <i class="fa-solid fa-xmark"></i> Reject Strategy
-                                </button>
-                                <button onclick="AIAdvisor.approveAdvice()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold transition-all shadow-lg shadow-emerald-950/50">
-                                    <i class="fa-solid fa-check"></i> Authorize & Execute Reroute
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 4: TECHNICAL DOCS & TEST EVIDENCE -->
-        <div id="view-docs" class="tab-view hidden space-y-6">
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl space-y-6">
-                <div class="border-b border-slate-800 pb-4">
-                    <h2 class="text-xl font-bold text-slate-100 flex items-center gap-2">
-                        <i class="fa-solid fa-book-bookmark text-emerald-400"></i> Technical Architecture & Test Verification Document
-                    </h2>
-                    <p class="text-xs text-slate-400 mt-1">Magoo Rail Autonomous Command & Control Center (MR-ACCC)</p>
-                </div>
-
-                <!-- Architectural Compliance Table -->
-                <div class="space-y-3">
-                    <h3 class="text-sm font-bold text-cyan-400 font-mono">1. Four Programming Paradigms Compliance Matrix</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs border-collapse font-sans">
-                            <thead>
-                                <tr class="bg-slate-950 text-slate-300 border-b border-slate-800">
-                                    <th class="p-3">Paradigm</th>
-                                    <th class="p-3">Implementation Details</th>
-                                    <th class="p-3">Core JS Artifacts / Methods</th>
-                                    <th class="p-3">Validation Evidence</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-800 text-slate-300 font-mono text-[11px]">
-                                <tr>
-                                    <td class="p-3 text-blue-400 font-bold">1. Object-Oriented (OOP)</td>
-                                    <td class="p-3 text-slate-300">JS Classes modeling Train & TrackSegment with encapsulated state and validation guards.</td>
-                                    <td class="p-3 text-slate-400">class Train, class TrackSegment, requestClearance(), moveAcross()</td>
-                                    <td class="p-3 text-emerald-400">Prevents invalid states (negative speed rejected with error).</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-3 text-emerald-400 font-bold">2. Imperative</td>
-                                    <td class="p-3 text-slate-300">Time-step simulation engine using explicit step-by-step state mutation loops.</td>
-                                    <td class="p-3 text-slate-400">ImperativeSim.tick(), start(), pause(), step(), reset()</td>
-                                    <td class="p-3 text-emerald-400">Calculates physics positions & lock transitions per tick.</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-3 text-amber-400 font-bold">3. Functional (FP)</td>
-                                    <td class="p-3 text-slate-300">Pure data transformation pipeline computing conflict-free schedules without mutation.</td>
-                                    <td class="p-3 text-slate-400">runFPPipeline(), map(), filter(), reduce()</td>
-                                    <td class="p-3 text-emerald-400">Original schedule object remains completely untouched/immutable.</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-3 text-cyan-400 font-bold">4. Declarative</td>
-                                    <td class="p-3 text-slate-300">Mock SQL / Safety Rule Engine evaluating safety logic over network state.</td>
-                                    <td class="p-3 text-slate-400">executeDeclarativeQuery(), parseSQLWhere()</td>
-                                    <td class="p-3 text-emerald-400">Returns filtered authorized segments dynamically.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Validation Guardrails & Safety Checks -->
-                <div class="space-y-3">
-                    <h3 class="text-sm font-bold text-cyan-400 font-mono">2. System Guardrails & Validation Integrity</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-                        <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
-                            <span class="text-emerald-400 font-bold block">✓ Speed Bounds Protection</span>
-                            <p class="text-slate-400 leading-relaxed">
-                                Train objects reject negative speed assignments (e.g., -50 km/h) and cap maximum operational velocity at 120 km/h via class setter validation.
-                            </p>
-                        </div>
-                        <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
-                            <span class="text-emerald-400 font-bold block">✓ Track Block Mutual Exclusion</span>
-                            <p class="text-slate-400 leading-relaxed">
-                                Segment clearance checks verify segment occupancy and switch lock states prior to granting entry, preventing collision hazards.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Automated Unit Verification Log -->
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-cyan-400 font-mono">3. Automated Unit Verification Suite</h3>
-                        <button onclick="runSystemDiagnostics()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-mono font-medium">
-                            <i class="fa-solid fa-vial"></i> Run Self-Diagnostics
-                        </button>
-                    </div>
-                    <div id="test-suite-results" class="bg-slate-950 p-4 rounded-lg border border-slate-800 font-mono text-xs text-slate-300 h-44 overflow-y-auto space-y-1">
-                        <div>> Press "Run Self-Diagnostics" to execute verification tests...</div>
-                    </div>
-                </div>
+                <h2 class="font-bold text-slate-100">AI Delay Mitigation & Hazard Advisor</h2>
             </div>
         </div>
 
     </main>
 
-    <!-- JavaScript Execution Engine -->
+    <!-- Simulation & Backend Integration Script -->
     <script>
-        /* ==========================================================================
-           1. OBJECT-ORIENTED PROGRAMMING (OOP) COMPONENT
-           ========================================================================== */
+        const API_BASE = 'http://localhost:3000';
 
-        /**
-         * TrackSegment Class
-         * Encapsulates state for physical rail segments.
-         */
-        class TrackSegment {
-            constructor(id, lengthKm = 5, isSwitchLocked = false) {
-                this.id = id;
-                this.lengthKm = lengthKm;
-                this.isOccupied = false;
-                this.occupyingTrainId = null;
-                this.isSwitchLocked = isSwitchLocked;
-                this.speedLimitKmH = 100;
-            }
-
-            /**
-             * Safe Clearance Request Check
-             */
-            requestClearance(trainId) {
-                if (this.isOccupied && this.occupyingTrainId !== trainId) {
-                    return { cleared: false, reason: `Segment ${this.id} occupied by ${this.occupyingTrainId}` };
-                }
-                return { cleared: true, reason: 'Clearance granted' };
-            }
-
-            occupy(trainId) {
-                this.isOccupied = true;
-                this.occupyingTrainId = trainId;
-            }
-
-            release() {
-                this.isOccupied = false;
-                this.occupyingTrainId = null;
-            }
-        }
-
-        /**
-         * Train Class
-         * Encapsulates state, movement mechanics, and validation methods.
-         */
         class Train {
-            constructor(id, name, routeSegments) {
+            constructor(id, name, speed, segmentIndex) {
                 this.id = id;
                 this.name = name;
-                this.route = routeSegments; // Array of TrackSegment instances
-                this.currentRouteIndex = 0;
-                this._speed = 0; // Private backing speed
-                this.maxSpeed = 120;
-                this.positionKm = 0;
-                this.status = 'STOPPED'; // STOPPED, MOVING, WAITING
-                this.telemetryHistory = [];
-
-                // Reserve initial segment
-                if (this.route.length > 0) {
-                    this.route[0].occupy(this.id);
-                }
+                this.desiredSpeed = speed;
+                this.targetSpeed = speed;
+                this.speed = speed;
+                this.position = segmentIndex; // 0.0 to 4.0
+                this.currentSegment = `SEG-10${Math.floor(this.position) + 1}`;
+                this.status = speed > 0 ? 'MOVING' : 'STOPPED';
             }
 
-            /**
-             * Speed Encapsulation Getter & Setter with Validation Checks
-             */
-            get speed() {
-                return this._speed;
+            accelerate(amount) {
+                this.desiredSpeed = Math.min(120, this.targetSpeed + amount);
+                this.targetSpeed = this.desiredSpeed;
+                ImperativeSim.renderFleetUI();
             }
 
-            set speed(value) {
-                if (value < 0) {
-                    console.warn(`[OOP Validation] Speed cannot be negative: ${value}`);
-                    logOOPOutput(`[REJECTED] Cannot set speed to ${value} km/h (Negative values prohibited).`);
-                    return;
-                }
-                if (value > this.maxSpeed) {
-                    this._speed = this.maxSpeed;
-                    logOOPOutput(`[CAPPED] Speed constrained to maximum limit of ${this.maxSpeed} km/h.`);
-                    return;
-                }
-                this._speed = value;
-            }
-
-            getCurrentSegment() {
-                return this.route[this.currentRouteIndex];
-            }
-
-            getNextSegment() {
-                const nextIdx = (this.currentRouteIndex + 1) % this.route.length;
-                return this.route[nextIdx];
-            }
-
-            accelerate(delta) {
-                this.speed = this.speed + delta;
-                if (this.speed > 0) this.status = 'MOVING';
-                logOOPOutput(`Train ${this.id}: Accelerated to ${this.speed} km/h.`);
-            }
-
-            applyBrake(delta) {
-                this.speed = Math.max(0, this.speed - delta);
-                if (this.speed === 0) this.status = 'STOPPED';
-                logOOPOutput(`Train ${this.id}: Braked to ${this.speed} km/h.`);
-            }
-
-            /**
-             * Move across segments with OOP clearance checks
-             */
-            moveAcross(distanceDelta) {
-                if (this.status === 'WAITING') {
-                    // Try to re-request clearance
-                    const nextSeg = this.getNextSegment();
-                    const clearance = nextSeg.requestClearance(this.id);
-                    if (clearance.cleared) {
-                        this.status = 'MOVING';
-                        this.speed = 40; // Resume speed
-                    } else {
-                        return; // Still waiting
-                    }
-                }
-
-                if (this.speed <= 0) return;
-
-                const currentSeg = this.getCurrentSegment();
-                this.positionKm += distanceDelta;
-
-                // Check if train reaches end of segment
-                if (this.positionKm >= currentSeg.lengthKm) {
-                    const nextSeg = this.getNextSegment();
-                    const clearance = nextSeg.requestClearance(this.id);
-
-                    if (clearance.cleared) {
-                        // Advance segment
-                        currentSeg.release();
-                        this.currentRouteIndex = (this.currentRouteIndex + 1) % this.route.length;
-                        this.positionKm = 0;
-                        this.getCurrentSegment().occupy(this.id);
-                        this.status = 'MOVING';
-                        logOOPOutput(`Train ${this.id}: Transitioned to segment ${this.getCurrentSegment().id}.`);
-                    } else {
-                        // Hold train at segment boundary
-                        this.positionKm = currentSeg.lengthKm;
-                        this.speed = 0;
-                        this.status = 'WAITING';
-                        logOOPOutput(`Train ${this.id}: WAITING at segment boundary (${clearance.reason}).`);
-                    }
-                }
-
-                // Record telemetry
-                this.telemetryHistory.push(this.speed);
-                if (this.telemetryHistory.length > 20) this.telemetryHistory.shift();
+            applyBrake(amount) {
+                this.desiredSpeed = Math.max(0, this.desiredSpeed - amount);
+                this.targetSpeed = this.desiredSpeed;
+                ImperativeSim.renderFleetUI();
             }
         }
-
-        /* ==========================================================================
-           2. IMPERATIVE SIMULATION COMPONENT
-           ========================================================================== */
 
         const ImperativeSim = {
             isRunning: false,
-            intervalId: null,
             tickCount: 0,
-            lockConflicts: 0,
+            timer: null,
+            segments: ['SEG-1', 'SEG-2', 'SEG-3', 'SEG-4', 'SEG-5', 'SEG-6', 'SEG-7', 'SEG-8'],
+            trains: [
+                new Train('T-101', 'Express 101', 50, 0.0), // Starts at SEG-101
+                new Train('T-102', 'Freight 204', 35, 2.0)  // Starts at SEG-103
+            ],
 
             start() {
                 if (this.isRunning) return;
                 this.isRunning = true;
-                document.getElementById('sim-status-text').innerText = 'SIMULATION RUNNING';
-                document.getElementById('sim-status-text').className = 'text-emerald-400 font-semibold uppercase tracking-wider';
-                document.getElementById('status-ping').className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
-                document.getElementById('status-dot').className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
-
-                this.intervalId = setInterval(() => {
-                    this.tick();
-                }, 1000);
+                document.getElementById('sim-status-text').textContent = 'SYSTEM RUNNING';
+                this.timer = setInterval(() => this.tick(), 50);
             },
 
             pause() {
                 this.isRunning = false;
-                clearInterval(this.intervalId);
-                document.getElementById('sim-status-text').innerText = 'SIMULATION PAUSED';
-                document.getElementById('sim-status-text').className = 'text-amber-400 font-semibold uppercase tracking-wider';
-                document.getElementById('status-ping').className = 'hidden';
-                document.getElementById('status-dot').className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500';
+                clearInterval(this.timer);
+                document.getElementById('sim-status-text').textContent = 'SYSTEM PAUSED';
             },
 
             step() {
                 this.tick();
             },
 
+            tick() {
+                this.tickCount++;
+                document.getElementById('global-tick-count').textContent = this.tickCount;
+
+                // 1. Interlocking Headway Check (Ensure only 1 train per segment)
+                this.trains.forEach((train, idx) => {
+                    // Determine current segment based on actual position
+                    const currentSegIdx = Math.floor(train.position) % this.segments.length;
+                    train.currentSegment = this.segments[currentSegIdx];
+
+                    // Determine the NEXT segment ahead in the loop
+                    const nextSegIdx = (currentSegIdx + 1) % this.segments.length;
+                    const nextSegmentId = this.segments[nextSegIdx];
+
+                    // Check if ANY OTHER train currently occupies or is heading into the next segment
+                    const isBlockOccupied = this.trains.some((other, oIdx) => {
+                        if (oIdx === idx) return false;
+                        const otherSegIdx = Math.floor(other.position) % this.segments.length;
+                        return otherSegIdx === nextSegIdx || other.currentSegment === nextSegmentId;
+                    });
+
+                    // Manage target speed based on signal
+                    if (isBlockOccupied) {
+                        // Red signal: drop target speed to 0 to trigger smooth braking
+                        train.targetSpeed = 0;
+
+                    } else {
+                        // Clear signal: restore target speed back to its desired cruising speed
+                        train.targetSpeed = train.desiredSpeed;
+                    }
+
+                    // Smoothly adjust current speed toward target speed (Acceleration & Deceleration)
+                    if (train.speed < train.targetSpeed) {
+                        train.speed = Math.min(train.targetSpeed, train.speed + 1);
+                    }
+                    if (train.speed > train.targetSpeed) {
+                        train.speed = Math.max(train.targetSpeed, train.speed - 2);
+                    }
+
+                    // 5. ACCURATE STATUS EVALUATION BASED ON SPEED & TARGET
+                    if (train.speed === 0 && train.targetSpeed === 0 && isBlockOccupied) {
+                        train.status = 'WAITING'; // Fully stopped due to a red signal / blocked segment
+                    } else if (train.speed === 0) {
+                        train.status = 'STOPPED'; // Fully stopped manually or at station
+                    } else if (train.speed > train.targetSpeed) {
+                        train.status = 'BRAKING'; // Actively slowing down
+                    } else if (train.speed < train.targetSpeed) {
+                        train.status = 'ACCELERATING'; // Actively speeding up
+                    } else {
+                        train.status = 'MOVING'; // Cruising at steady target speed
+                    }
+
+                    // 6. Move train and sync if segment changes
+                    if (train.speed > 0) {
+                        const previousSegment = train.currentSegment;
+                        
+                        train.position = (train.position + (train.speed / 1600)) % 8.0;
+                        
+                        const newSegIdx = Math.floor(train.position) % this.segments.length;
+                        train.currentSegment = this.segments[newSegIdx];
+
+                        this.syncTrainToSQL(train, previousSegment);
+                    } else {
+                        this.syncTrainToSQL(train, null);
+                    }
+                });
+
+                this.renderFleetUI();
+                renderRailSchematic();
+                fetchLiveDatabaseTables();
+            },
+
+            async syncTrainToSQL(train, previousSegment) {
+                try {
+                    await fetch(`${API_BASE}/api/query`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            sql: `UPDATE trains SET speed = ${train.speed}, current_segment = '${train.currentSegment}', status = '${train.status}' WHERE train_id = '${train.id}';`
+                        })
+                    });
+
+                    if (previousSegment && previousSegment !== train.currentSegment) {
+                        await fetch(`${API_BASE}/api/query`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                sql: `UPDATE track_segments SET is_occupied = false WHERE segment_id = '${previousSegment}';`
+                            })
+                        });
+                        await fetch(`${API_BASE}/api/query`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                sql: `UPDATE track_segments SET is_occupied = true WHERE segment_id = '${train.currentSegment}';`
+                            })
+                        });
+                    }
+                } catch (err) {
+                    console.error(`MySQL sync failed for ${train.id}:`, err);
+                }
+            },
+
             reset() {
                 this.pause();
                 this.tickCount = 0;
-                this.lockConflicts = 0;
-                initNetworkState();
-                updateUI();
-                logImperativeStep('Simulation system state reset to initial parameters.');
-            },
+                document.getElementById('global-tick-count').textContent = '0';
 
-            tick() {
-                this.tickCount++;
-                document.getElementById('global-tick-count').innerText = this.tickCount;
-
-                let logEntries = [`--- TICK ${this.tickCount} ---`];
-
-                // Sequential State Mutation Loop for Fleet
-                trainFleet.forEach(train => {
-                    // Imperative speed adjustment based on status
-                    if (train.status === 'MOVING' && train.speed < 80) {
-                        train.speed += 10; // Auto accelerate
-                    }
-
-                    // Physics delta calculation (distance = speed * time)
-                    // Assuming tick = 0.05 hours for simulation speed visual
-                    const deltaKm = (train.speed / 3600) * 150; 
-                    
-                    const segBefore = train.getCurrentSegment().id;
-                    train.moveAcross(deltaKm);
-                    const segAfter = train.getCurrentSegment().id;
-
-                    logEntries.push(`Train ${train.id}: pos=${train.positionKm.toFixed(2)}km, speed=${train.speed}km/h, status=${train.status}, seg=${segAfter}`);
-                });
-
-                logImperativeStep(logEntries.join('\n'));
-                updateUI();
-                renderCanvas();
-            }
-        };
-
-        /* ==========================================================================
-           3. FUNCTIONAL PROGRAMMING COMPONENT (FP Pipeline)
-           ========================================================================== */
-
-        // Raw Delayed Schedule Input (Immutable Original)
-        const rawTrainSchedules = Object.freeze([
-            { id: 'TRN-101', scheduledArrivalMin: 10, delayMin: 5, priority: 1 },
-            { id: 'TRN-102', scheduledArrivalMin: 12, delayMin: 15, priority: 2 },
-            { id: 'TRN-103', scheduledArrivalMin: 15, delayMin: 0, priority: 1 },
-            { id: 'TRN-104', scheduledArrivalMin: 22, delayMin: 8, priority: 3 }
-        ]);
-
-        /**
-         * Pure Functional Data Pipeline
-         */
-        function runFPPipeline() {
-            // Pure function 1: Calculate actual arrival time
-            const calculateActualArrival = (schedule) => ({
-                ...schedule,
-                estimatedArrivalMin: schedule.scheduledArrivalMin + schedule.delayMin
-            });
-
-            // Pure function 2: Filter out train schedules exceeding critical delay threshold
-            const filterManageableDelays = (schedule) => schedule.delayMin < 30;
-
-            // Pure function 3: De-conflict close arrivals by adding safety buffer (pure map transformation)
-            const applySafetyBuffers = (schedules) => {
-                return schedules.reduce((acc, current, index) => {
-                    if (index === 0) {
-                        acc.push({ ...current, conflictFreeArrivalMin: current.estimatedArrivalMin, bufferAddedMin: 0 });
-                    } else {
-                        const prev = acc[index - 1];
-                        const minSeparation = 5; // 5 mins safety window
-                        const timeDiff = current.estimatedArrivalMin - prev.conflictFreeArrivalMin;
-
-                        if (timeDiff < minSeparation) {
-                            const bufferNeeded = minSeparation - timeDiff;
-                            acc.push({
-                                ...current,
-                                conflictFreeArrivalMin: current.estimatedArrivalMin + bufferNeeded,
-                                bufferAddedMin: bufferNeeded
-                            });
-                        } else {
-                            acc.push({ ...current, conflictFreeArrivalMin: current.estimatedArrivalMin, bufferAddedMin: 0 });
-                        }
-                    }
-                    return acc;
-                }, []);
-            };
-
-            // Execute Pure Functional Chain
-            const transformedData = applySafetyBuffers(
-                rawTrainSchedules
-                    .map(calculateActualArrival)
-                    .filter(filterManageableDelays)
-                    .sort((a, b) => a.estimatedArrivalMin - b.estimatedArrivalMin)
-            );
-
-            // Render Output
-            document.getElementById('fp-raw-schedule').innerText = JSON.stringify(rawTrainSchedules, null, 2);
-            document.getElementById('fp-transformed-schedule').innerText = JSON.stringify(transformedData, null, 2);
-        }
-
-        /* ==========================================================================
-           4. DECLARATIVE PROGRAMMING COMPONENT (Mock SQL Engine)
-           ========================================================================== */
-
-        function executeDeclarativeQuery() {
-            const queryText = document.getElementById('declarative-sql-input').value;
-            const tbody = document.getElementById('declarative-results-body');
-            tbody.innerHTML = '';
-
-            // Simple Declarative Query Parser for Mock Engine
-            let filteredSegments = globalTrackSegments;
-
-            if (queryText.includes('is_occupied = false')) {
-                filteredSegments = filteredSegments.filter(s => !s.isOccupied);
-            } else if (queryText.includes('is_occupied = true')) {
-                filteredSegments = filteredSegments.filter(s => s.isOccupied);
-            }
-
-            if (queryText.includes('switch_locked = true')) {
-                filteredSegments = filteredSegments.filter(s => s.isSwitchLocked);
-            } else if (queryText.includes('switch_locked = false')) {
-                filteredSegments = filteredSegments.filter(s => !s.isSwitchLocked);
-            }
-
-            filteredSegments.forEach(seg => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-900 border-b border-slate-800/50';
-                tr.innerHTML = `
-                    <td class="p-2 font-bold text-cyan-400">${seg.id}</td>
-                    <td class="p-2">${seg.isOccupied ? '<span class="text-rose-400">TRUE</span>' : '<span class="text-emerald-400">FALSE</span>'}</td>
-                    <td class="p-2">${seg.isSwitchLocked ? '<span class="text-amber-400">TRUE</span>' : '<span class="text-slate-400">FALSE</span>'}</td>
-                    <td class="p-2">${seg.speedLimitKmH} km/h</td>
-                    <td class="p-2"><span class="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded text-[10px]">CLEARANCE APPROVED</span></td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            if (filteredSegments.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-slate-500">No matching safety track segments query results.</td></tr>`;
-            }
-        }
-
-        function setQueryPreset(num) {
-            const input = document.getElementById('declarative-sql-input');
-            if (num === 1) input.value = "SELECT segment_id FROM track_segments WHERE is_occupied = false AND switch_locked = false";
-            if (num === 2) input.value = "SELECT segment_id FROM track_segments WHERE switch_locked = true";
-            if (num === 3) input.value = "SELECT segment_id FROM track_segments WHERE is_occupied = true";
-            executeDeclarativeQuery();
-        }
-
-        /* ==========================================================================
-           5. AI HAZARD ADVISOR COMPONENT (Gemini Integration)
-           ========================================================================== */
-
-        const AIAdvisor = {
-            currentAdvice: null,
-
-            async analyzeHazard() {
-                const anomalyType = document.getElementById('ai-anomaly-select').value;
-                const spinner = document.getElementById('ai-loading-spinner');
-                const responseBox = document.getElementById('ai-response-content');
+                this.trains[0].desiredSpeed = 50;
+                this.trains[0].targetSpeed = 50;
+                this.trains[0].speed = 50;
+                this.trains[0].position = 0.0;
+                this.trains[0].currentSegment = 'SEG-101';
                 
-                spinner.classList.remove('hidden');
-                responseBox.innerText = "Connecting to Gemini 3.1 Flash Neural Reasoning Engine...";
-
-                // Prepare context prompt
-                const systemPrompt = "You are the Autonomous Rail Transit Safety & Delay Mitigation AI Advisor for Magoo Rail Command. Analyze the railway anomaly and output a structured, professional delay mitigation and rerouting recommendation for dispatchers.";
-                const userPrompt = `System Anomaly: ${anomalyType}. Active Trains: Express-1 (Speed: ${trainFleet[0].speed}km/h, Segment: ${trainFleet[0].getCurrentSegment().id}), Local-2 (Speed: ${trainFleet[1].speed}km/h, Segment: ${trainFleet[1].getCurrentSegment().id}). Provide concise diagnosis, rerouting decision, and safety verification steps.`;
-
-                try {
-                    const apiKey = ""; // Canvas runtime injection
-                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-                    const payload = {
-                        contents: [{ parts: [{ text: userPrompt }] }],
-                        systemInstruction: { parts: [{ text: systemPrompt }] }
-                    };
-
-                    const response = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-
-                    const result = await response.json();
-                    const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text || "AI Advisor response payload format unavailable.";
-
-                    responseBox.innerText = aiText;
-                    document.getElementById('adv-anomaly-name').innerText = anomalyType.toUpperCase();
-                    document.getElementById('adv-rec-action').innerText = "Reroute Strategy Generated";
-                    document.getElementById('adv-dispatch-status').innerText = "PENDING DISPATCHER VERIFICATION";
-                    document.getElementById('human-verification-bar').classList.remove('hidden');
-
-                } catch (error) {
-                    // Smart Fallback Matrix if network or key unavailable
-                    const fallbackAdvice = `[LOCAL SMART DECISION MATRIX FALLBACK]\n\nDiagnosis: Hazardous Signal or Debris Detected on Segment SEG-103.\n\nRecommended Action:\n1. Issue Immediate Slow-Speed Signal to Express-1 (Hold at SEG-102).\n2. Lock Track Switch on SEG-104 to bypass SEG-103.\n3. Recalculate timetables using FP schedule optimizer.`;
-                    responseBox.innerText = fallbackAdvice;
-                    document.getElementById('adv-anomaly-name').innerText = anomalyType.toUpperCase();
-                    document.getElementById('adv-rec-action').innerText = "Reroute Strategy (Local Fallback)";
-                    document.getElementById('adv-dispatch-status').innerText = "PENDING DISPATCHER VERIFICATION";
-                    document.getElementById('human-verification-bar').classList.remove('hidden');
-                } finally {
-                    spinner.classList.add('hidden');
-                }
+                this.trains[1].desiredSpeed = 35;
+                this.trains[1].targetSpeed = 35;
+                this.trains[1].speed = 35;
+                this.trains[1].position = 2.0;
+                this.trains[1].currentSegment = 'SEG-103';
+                
+                this.trains.forEach((train) => this.syncTrainToSQL(train));
+                this.renderFleetUI();
+                renderRailSchematic();
+                fetchLiveDatabaseTables();
             },
 
-            approveAdvice() {
-                alert("Dispatcher Authorized: Rerouting strategy executed across autonomous rail network.");
-                document.getElementById('adv-dispatch-status').innerText = "AUTHORIZED & EXECUTED";
-                document.getElementById('adv-dispatch-status').className = "text-emerald-400 font-bold";
-                document.getElementById('human-verification-bar').classList.add('hidden');
-            },
-
-            rejectAdvice() {
-                alert("Dispatcher Override: AI Strategy rejected. Default manual protocol active.");
-                document.getElementById('adv-dispatch-status').innerText = "OVERRIDDEN BY DISPATCHER";
-                document.getElementById('adv-dispatch-status').className = "text-rose-400 font-bold";
-                document.getElementById('human-verification-bar').classList.add('hidden');
+            renderFleetUI() {
+                const container = document.getElementById('train-fleet-container');
+                if (!container) return;
+                container.innerHTML = this.trains.map(t => `
+                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
+                        <div class="flex justify-between items-center text-xs font-mono">
+                            <span class="text-cyan-400 font-bold">${t.id} (${t.name})</span>
+                            <span class="px-2 py-0.5 ${t.status.includes('WAITING') ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} rounded">${t.status}</span>
+                        </div>
+                        <div class="text-xs text-slate-300 space-y-1 font-mono">
+                            <div>Speed: <span class="text-amber-400">${t.speed} km/h</span> (Target: ${t.targetSpeed})</div>
+                            <div>Segment: <span class="text-slate-200">${t.currentSegment}</span></div>
+                        </div>
+                        <div class="flex gap-2 pt-2">
+                            <button onclick="dispatchTrainAction('${t.id}', 'acc')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded text-slate-200">+15 km/h</button>
+                            <button onclick="dispatchTrainAction('${t.id}', 'brk')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded text-slate-200">-20 km/h</button>
+                        </div>
+                    </div>
+                `).join('');
+                document.getElementById('dash-active-trains').textContent = this.trains.length;
             }
         };
 
-        /* ==========================================================================
-           6. UI & GRAPHICS ENGINE (Canvas & Chart.js)
-           ========================================================================== */
-
-        let globalTrackSegments = [];
-        let trainFleet = [];
-        let telemetryChart = null;
-
-        function initNetworkState() {
-            // Instantiate OOP Track Segments
-            const seg1 = new TrackSegment('SEG-101', 5, false);
-            const seg2 = new TrackSegment('SEG-102', 5, false);
-            const seg3 = new TrackSegment('SEG-103', 5, true);  // Switch locked
-            const seg4 = new TrackSegment('SEG-104', 5, false);
-
-            globalTrackSegments = [seg1, seg2, seg3, seg4];
-
-            // Instantiate OOP Trains
-            const train1 = new Train('TRN-101', 'Express-1', [seg1, seg2, seg3, seg4]);
-            const train2 = new Train('TRN-102', 'Local-2', [seg3, seg4, seg1, seg2]);
-
-            train1.speed = 40;
-            train2.speed = 30;
-
-            trainFleet = [train1, train2];
-        }
-
-        function updateUI() {
-            // Update Active Fleet Cards
-            const container = document.getElementById('train-fleet-container');
-            container.innerHTML = '';
-
-            trainFleet.forEach(train => {
-                const card = document.createElement('div');
-                card.className = 'p-4 bg-slate-950 rounded-lg border border-slate-800 space-y-3';
-                card.innerHTML = `
-                    <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-                        <span class="font-bold text-slate-100 flex items-center gap-2">
-                            <i class="fa-solid fa-train-subway text-cyan-400"></i> ${train.name} (${train.id})
-                        </span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono ${train.status === 'MOVING' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}">${train.status}</span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2 text-xs font-mono">
-                        <div><span class="text-slate-500">Speed:</span> <span class="text-cyan-400 font-bold">${train.speed} km/h</span></div>
-                        <div><span class="text-slate-500">Segment:</span> <span class="text-slate-200">${train.getCurrentSegment().id}</span></div>
-                        <div><span class="text-slate-500">Pos in Seg:</span> <span class="text-slate-200">${train.positionKm.toFixed(1)} / ${train.getCurrentSegment().lengthKm} km</span></div>
-                        <div><span class="text-slate-500">Next Seg:</span> <span class="text-slate-400">${train.getNextSegment().id}</span></div>
-                    </div>
-                    <div class="flex gap-2 pt-1">
-                        <button onclick="fleetAction('${train.id}', 'acc')" class="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-mono rounded text-slate-200 border border-slate-700">+Acc</button>
-                        <button onclick="fleetAction('${train.id}', 'brake')" class="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-xs font-mono rounded text-slate-200 border border-slate-700">-Brake</button>
-                    </div>
-                `;
-                container.appendChild(card);
-            });
-
-            // Update Track Segment Block Cards
-            globalTrackSegments.forEach(seg => {
-                const occEl = document.getElementById(`occupant-${seg.id}`);
-                const indEl = document.getElementById(`status-indicator-${seg.id}`);
-                if (occEl && indEl) {
-                    if (seg.isOccupied) {
-                        occEl.innerText = `Occupied (${seg.occupyingTrainId})`;
-                        occEl.className = 'text-xs text-rose-400 font-bold';
-                        indEl.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-                    } else {
-                        occEl.innerText = 'Clear';
-                        occEl.className = 'text-xs text-slate-300';
-                        indEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
-                    }
-                }
-            });
-
-            // Update Dashboard Counters
-            document.getElementById('dash-active-trains').innerText = trainFleet.length;
-            document.getElementById('dash-lock-conflicts').innerText = ImperativeSim.lockConflicts;
-
-            // Update Telemetry Chart
-            if (telemetryChart) {
-                telemetryChart.data.labels = Array.from({ length: trainFleet[0].telemetryHistory.length }, (_, i) => i + 1);
-                telemetryChart.data.datasets[0].data = [...trainFleet[0].telemetryHistory];
-                telemetryChart.data.datasets[1].data = [...trainFleet[1].telemetryHistory];
-                telemetryChart.update();
-            }
-        }
-
-        function fleetAction(trainId, action) {
-            const train = trainFleet.find(t => t.id === trainId);
-            if (!train) return;
-            if (action === 'acc') train.accelerate(15);
-            if (action === 'brake') train.applyBrake(15);
-            updateUI();
-        }
-
-        function logOOPOutput(msg) {
-            const box = document.getElementById('oop-output-log');
-            if (box) {
-                box.innerHTML += `<div>> ${msg}</div>`;
-                box.scrollTop = box.scrollHeight;
-            }
-        }
-
-        function logImperativeStep(msg) {
-            const box = document.getElementById('imperative-step-log');
-            if (box) {
-                box.innerText = msg;
-            }
-        }
-
-        function executeOOPAction(type) {
-            const train = trainFleet[0];
-            if (type === 'accelerate') train.accelerate(15);
-            if (type === 'brake') train.applyBrake(20);
-            if (type === 'invalidSpeed') train.speed = -50;
-            updateUI();
-        }
-
-        /* Canvas Track Visualizer */
-        function renderCanvas() {
+        // Linear Railway Line Canvas Schematic Renderer
+        function renderRailSchematic() {
             const canvas = document.getElementById('railCanvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
             
-            // Auto resize canvas width
             canvas.width = canvas.parentElement.clientWidth;
             canvas.height = canvas.parentElement.clientHeight;
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            const w = canvas.width;
-            const h = canvas.height;
-            const padding = 40;
+            const segments = ImperativeSim.segments;
+            const segWidth = (canvas.width - 80) / segments.length;
+            const startX = 30;
+            const trackY = canvas.height / 3;
 
-            // Define segment rectangular loop coordinates
-            const points = [
-                { x: padding, y: padding, name: 'SEG-101' },
-                { x: w - padding, y: padding, name: 'SEG-102' },
-                { x: w - padding, y: h - padding, name: 'SEG-103' },
-                { x: padding, y: h - padding, name: 'SEG-104' }
-            ];
+            segments.forEach((segId, idx) => {
+                const x1 = startX + (idx * segWidth) + 10;
+                const x2 = x1 + segWidth;
+                const occupant = ImperativeSim.trains.find(t => t.currentSegment === segId);
+                const isOccupied = !!occupant;
 
-            // Draw Track Lines
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(points[0].x, points[0].y);
-            ctx.lineTo(points[1].x, points[1].y);
-            ctx.lineTo(points[2].x, points[2].y);
-            ctx.lineTo(points[3].x, points[3].y);
-            ctx.closePath();
-            ctx.stroke();
+                const nextIdx = (idx + 1) % segments.length;
+                const nextSegId = segments[nextIdx];
+                const nextOccupant = ImperativeSim.trains.find(t => t.currentSegment === nextSegId);
+                const isNextOccupied = !!nextOccupant;
 
-            // Draw Segment Nodes
-            points.forEach((pt, idx) => {
-                const seg = globalTrackSegments[idx];
-                ctx.fillStyle = seg.isOccupied ? '#ef4444' : '#22c55e';
+                // Update Grid Block Status text
+                const gridStatus = document.getElementById(`grid-status-${segId}`);
+                if (gridStatus) {
+                    gridStatus.textContent = isOccupied ? `Occupied (${occupant.id})` : (isNextOccupied ? 'Caution' : 'Clear');
+                    gridStatus.className = isOccupied ? 'text-xs font-semibold text-rose-400' : (isNextOccupied ? 'text-xs font-semibold text-amber-400' : 'text-xs font-semibold text-emerald-400');
+                }
+
+                // Segment Block Box
+                ctx.fillStyle = isOccupied ? '#1e1b4b' : (idx % 2 === 0 ? '#0f172a' : '#1e293b');
+                ctx.fillRect(x1, trackY - 45, segWidth, 180);
+                ctx.strokeStyle = isOccupied ? '#6366f1' : '#334155';
+                ctx.strokeRect(x1, trackY - 45, segWidth, 180);
+
+                // Draw Parallel Rails
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 3;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
+                ctx.moveTo(x1, trackY + 110);
+                ctx.lineTo(x2, trackY + 110);
+                ctx.stroke();
+
+                // Signal Indicator Light (Red if occupied, Green if clear)
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(x1 + 10, trackY - 35, 4, 20);
+                ctx.fillStyle = isOccupied ? '#ef4444' : (isNextOccupied ? '#fbbf24' : '#22c55e');
+                ctx.beginPath();
+                ctx.arc(x1 + 12, trackY - 35, 6, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = '10px JetBrains Mono, monospace';
-                ctx.fillText(pt.name, pt.x - 20, pt.y < h/2 ? pt.y - 15 : pt.y + 25);
+                // Segment Label
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 11px JetBrains Mono';
+                ctx.fillText(segId, x1 + 25, trackY - 27);
             });
 
-            // Draw Trains on Canvas Track
-            trainFleet.forEach((train, idx) => {
-                const currentIdx = train.currentRouteIndex;
-                const p1 = points[currentIdx];
-                const p2 = points[(currentIdx + 1) % points.length];
+            // Render trains smoothly
+            ImperativeSim.trains.forEach((train, tIdx) => {
+                const fractionalPos = train.position;
+                const xCoord = startX + (fractionalPos * segWidth);
+                const trainY = trackY + (90);
 
-                const ratio = train.positionKm / train.getCurrentSegment().lengthKm;
-                const trainX = p1.x + (p2.x - p1.x) * ratio;
-                const trainY = p1.y + (p2.y - p1.y) * ratio;
-
-                // Draw Train Icon Marker
-                ctx.fillStyle = idx === 0 ? '#06b6d4' : '#f59e0b';
-                ctx.shadowColor = ctx.fillStyle;
-                ctx.shadowBlur = 10;
                 ctx.beginPath();
-                ctx.arc(trainX, trainY, 8, 0, Math.PI * 2);
+                ctx.moveTo(xCoord + 10, trainY - 10);
+                ctx.lineTo(xCoord + 20, trainY - 22);
+                ctx.moveTo(xCoord + 10, trainY - 10);
+                ctx.lineTo(xCoord + 10, trainY + 20);
+                ctx.strokeStyle = 'rgba(200, 200, 200, 0.9)'
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+
+
+                // Train Body
+                ctx.fillStyle = tIdx === 0 ? '#026575' : '#0a6949';
+                ctx.beginPath();
+                ctx.roundRect(xCoord - 20, trainY - 10, 60, 20, 4);
                 ctx.fill();
-                ctx.shadowBlur = 0;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                
+                // Back Wheel
+                ctx.beginPath();
+                ctx.arc(xCoord - 15, trainY + 15, 4, 0, 2 * Math.PI);
+                ctx.fillStyle = '#000000';
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+                
+
+                // Front Wheel
+                ctx.beginPath();
+                ctx.arc(xCoord + 35, trainY + 15, 4, 0, 2 * Math.PI);
+                ctx.fillStyle = '#000000';
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // Train Label
+                ctx.beginPath();
+                ctx.fillStyle = 'rgba(80, 80, 100, 1)';
+                ctx.roundRect(xCoord, trainY - 60, 150, 40, 4);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(200, 200, 200, 1)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
 
                 ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 9px sans-serif';
-                ctx.fillText(train.id, trainX + 12, trainY + 3);
+                ctx.font = 'bold 12px JetBrains Mono';
+                ctx.fillText(` ${train.id}:`, xCoord, trainY - 46);
+                
+                ctx.font = '12px JetBrains Mono';
+                ctx.fillStyle = (train.status === 'MOVING' || train.status === 'ACCELERATING') ? '#4ade80' : (train.status === 'STOPPED' || train.status === 'BRAKING') ? '#ef4444' : '#fbbf24';
+                ctx.fillText(` ${train.status}`, xCoord + 50, trainY - 46);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(` Speed: ${train.speed}km/h`, xCoord, trainY - 28);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px JetBrains Mono';
+                ctx.fillText(` ${train.id} `, xCoord - 20, trainY + 4);
             });
         }
 
-        /* Chart.js Setup */
-        function initChart() {
-            const ctx = document.getElementById('telemetryChart').getContext('2d');
-            telemetryChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [
-                        { label: 'TRN-101 (Express-1)', data: [], borderColor: '#06b6d4', borderWidth: 2, tension: 0.3 },
-                        { label: 'TRN-102 (Local-2)', data: [], borderColor: '#f59e0b', borderWidth: 2, tension: 0.3 }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: { min: 0, max: 120, grid: { color: '#1e293b' }, ticks: { color: '#64748b' } },
-                        x: { grid: { color: '#1e293b' }, ticks: { color: '#64748b' } }
-                    },
-                    plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } }
+        async function fetchLiveDatabaseTables() {
+            try {
+                const resTrains = await fetch(`${API_BASE}/api/query`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sql: 'SELECT * FROM trains;' })
+                });
+                const trainsData = await resTrains.json();
+                const trainsTbody = document.getElementById('sql-trains-tbody');
+                if (Array.isArray(trainsData)) {
+                    trainsTbody.innerHTML = trainsData.map(r => `
+                        <tr class="hover:bg-slate-950/50">
+                            <td class="p-2 text-cyan-400">${r.train_id}</td>
+                            <td class="p-2">${r.speed} km/h</td>
+                            <td class="p-2">${r.current_segment}</td>
+                            <td class="p-2 ${r.status.includes('WAITING') ? 'text-amber-400' : 'text-green-400'}">${r.status}</td>
+                        </tr>
+                    `).join('');
                 }
-            });
-        }
 
-        /* Tab Switching Logic */
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.nav-tab').forEach(el => {
-                el.className = 'nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-all';
-            });
+                const resSegments = await fetch(`${API_BASE}/api/query`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sql: 'SELECT * FROM track_segments;' })
+                });
+                const segmentsData = await resSegments.json();
+                const segmentsTbody = document.getElementById('sql-segments-tbody');
+                if (Array.isArray(segmentsData)) {
+                    segmentsTbody.innerHTML = segmentsData.map(r => `
+                        <tr class="hover:bg-slate-950/50">
+                            <td class="p-2 text-amber-400">${r.segment_id}</td>
+                            <td class="p-2">${r.is_occupied ? '🟢 TRUE' : '⚪ FALSE'}</td>
+                            <td class="p-2">${r.switch_locked ? '🔒 LOCKED' : '🔓 OPEN'}</td>
+                            <td class="p-2 text-slate-300">${r.authorized_status || 'CLEAR'}</td>
+                        </tr>
+                    `).join('');
+                }
 
-            document.getElementById(`view-${tabId}`).classList.remove('hidden');
-            const activeTab = document.getElementById(`tab-${tabId}`);
-            activeTab.className = 'nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-cyan-400 bg-slate-800 border border-slate-700 transition-all';
-
-            if (tabId === 'dashboard') {
-                setTimeout(renderCanvas, 50);
+                document.getElementById('dash-db-status').textContent = 'Online (Synced)';
+                document.getElementById('dash-db-status').className = 'text-emerald-400 font-bold';
+            } catch (err) {
+                document.getElementById('dash-db-status').textContent = 'Offline';
+                document.getElementById('dash-db-status').className = 'text-rose-400 font-bold';
             }
         }
 
-        /* Self Diagnostic Suite */
-        function runSystemDiagnostics() {
-            const results = document.getElementById('test-suite-results');
-            results.innerHTML = `<div>> Executing Diagnostic Test Verification...</div>`;
-
-            setTimeout(() => {
-                results.innerHTML += `<div class="text-emerald-400">[PASS] Test 1: OOP Class Validation Guard - Negative speed assignment correctly blocked.</div>`;
-            }, 200);
-
-            setTimeout(() => {
-                results.innerHTML += `<div class="text-emerald-400">[PASS] Test 2: Imperative Engine Loop - Tick state mutation accurately computes position delta.</div>`;
-            }, 400);
-
-            setTimeout(() => {
-                results.innerHTML += `<div class="text-emerald-400">[PASS] Test 3: Functional Pipeline - Schedule recalculation produces non-mutated immutable output.</div>`;
-            }, 600);
-
-            setTimeout(() => {
-                results.innerHTML += `<div class="text-emerald-400">[PASS] Test 4: Declarative SQL Engine - Segment query successfully returns authorized clear blocks.</div>`;
-            }, 800);
+        function dispatchTrainAction(id, action) {
+            const train = ImperativeSim.trains.find(t => t.id === id);
+            if (!train) return;
+            if (action === 'acc') train.accelerate(15);
+            if (action === 'brk') train.applyBrake(20);
         }
 
-        /* Application Initialization */
-        window.onload = function() {
-            initNetworkState();
-            initChart();
-            runFPPipeline();
-            executeDeclarativeQuery();
-            updateUI();
-            renderCanvas();
-            window.addEventListener('resize', renderCanvas);
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-tab').forEach(el => {
+                el.classList.remove('text-cyan-400', 'bg-slate-800', 'border', 'border-slate-700');
+                el.classList.add('text-slate-400');
+            });
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            const activeTab = document.getElementById(`tab-${tabId}`);
+            activeTab.classList.add('text-cyan-400', 'bg-slate-800', 'border', 'border-slate-700');
+            activeTab.classList.remove('text-slate-400');
+
+            if (tabId === 'dashboard') {
+                setTimeout(renderRailSchematic, 50);
+            }
+        }
+
+        window.onload = () => {
+            ImperativeSim.renderFleetUI();
+            renderRailSchematic();
+            fetchLiveDatabaseTables();
         };
     </script>
 </body>
