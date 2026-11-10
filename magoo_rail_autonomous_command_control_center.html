@@ -245,12 +245,46 @@
                         <i class="fa-solid fa-rotate-right text-emerald-400"></i> Refresh SQL
                     </button>
                 </div>
+            </div>
         </div>
 
         <!-- TAB 3: AI HAZARD ADVISOR -->
         <div id="view-advisor" class="tab-view hidden space-y-6">
             <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
-                <h2 class="font-bold text-slate-100">AI Delay Mitigation & Hazard Advisor</h2>
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-brain text-cyan-400"></i> AI Delay Mitigation & Hazard Advisor
+                    </h2>
+                    <button onclick="fetchAIHazardAnalysis()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-xs font-mono rounded text-white transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Run AI Safety Scan
+                    </button>
+                </div>
+
+                <div id="ai-status-banner" class="p-4 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div id="ai-indicator" class="w-3 h-3 rounded-full bg-emerald-500"></div>
+                        <div>
+                            <div class="text-xs font-mono text-slate-400">CURRENT HAZARD LEVEL</div>
+                            <div id="ai-hazard-level" class="text-sm font-bold text-emerald-400">NOMINAL - SYSTEM SECURE</div>
+                        </div>
+                    </div>
+                    <span class="text-xs font-mono text-slate-500">Powered by Gemini 3.8 Flash</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
+                        <h3 class="text-xs font-mono text-cyan-400 font-bold">OPERATIONAL SUMMARY</h3>
+                        <p id="ai-summary-text" class="text-xs text-slate-300 leading-relaxed">
+                            Awaiting initial system telemetry scan... Click "Run AI Safety Scan" or start the simulation loop to evaluate block separations.
+                        </p>
+                    </div>
+                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
+                        <h3 class="text-xs font-mono text-amber-400 font-bold">DISPATCHER RECOMMENDATIONS</h3>
+                        <ul id="ai-recommendations-list" class="text-xs text-slate-300 space-y-1.5 list-disc pl-4 font-mono">
+                            <li>No active safety directives required.</li>
+                        </ul>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -291,8 +325,9 @@
             timer: null,
             segments: ['SEG-1', 'SEG-2', 'SEG-3', 'SEG-4', 'SEG-5', 'SEG-6', 'SEG-7', 'SEG-8'],
             trains: [
-                new Train('T-101', 'Express 101', 50, 0.0), // Starts at SEG-101
-                new Train('T-102', 'Freight 204', 35, 2.0)  // Starts at SEG-103
+                new Train('T-101', 'Express 101', 50, 0.0), // Starts at SEG-1
+                new Train('T-102', 'Freight 204', 35, 2.0), // Starts at SEG-3
+                new Train('T-103', 'Express 102', 60, 5.0), // Starts at SEG-6
             ],
 
             start() {
@@ -399,14 +434,15 @@
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                                sql: `UPDATE track_segments SET is_occupied = false WHERE segment_id = '${previousSegment}';`
+                                sql: `UPDATE track_segments SET is_occupied = FALSE, authorized_status = 'CLEAR' WHERE segment_id = '${previousSegment}';`
                             })
                         });
+
                         await fetch(`${API_BASE}/api/query`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                                sql: `UPDATE track_segments SET is_occupied = true WHERE segment_id = '${train.currentSegment}';`
+                                sql: `UPDATE track_segments SET is_occupied = TRUE, authorized_status = 'OCCUPIED' WHERE segment_id = '${train.currentSegment}';`
                             })
                         });
                     }
@@ -445,7 +481,12 @@
                     <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
                         <div class="flex justify-between items-center text-xs font-mono">
                             <span class="text-cyan-400 font-bold">${t.id} (${t.name})</span>
-                            <span class="px-2 py-0.5 ${t.status.includes('WAITING') ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} rounded">${t.status}</span>
+                            <span class="px-2 py-0.5 ${
+                                t.status.includes('WAITING') ? 'bg-amber-500/20 text-amber-300' : 
+                                t.status.includes('BRAKING') ? 'bg-rose-500/20 text-rose-300':
+                                t.status.includes('STOPPED') ? 'bg-rose-500/20 text-rose-300':
+                                'bg-emerald-500/20 text-emerald-300'
+                            } rounded">${t.status}</span>
                         </div>
                         <div class="text-xs text-slate-300 space-y-1 font-mono">
                             <div>Speed: <span class="text-amber-400">${t.speed} km/h</span> (Target: ${t.targetSpeed})</div>
@@ -541,7 +582,7 @@
 
 
                 // Train Body
-                ctx.fillStyle = tIdx === 0 ? '#026575' : '#0a6949';
+                ctx.fillStyle = tIdx === 0 ? '#026575' : tIdx === 1 ? '#0a6949' : '#690a2d';
                 ctx.beginPath();
                 ctx.roundRect(xCoord - 20, trainY - 10, 60, 20, 4);
                 ctx.fill();
@@ -582,7 +623,10 @@
                 ctx.fillText(` ${train.id}:`, xCoord, trainY - 46);
                 
                 ctx.font = '12px JetBrains Mono';
-                ctx.fillStyle = (train.status === 'MOVING' || train.status === 'ACCELERATING') ? '#4ade80' : (train.status === 'STOPPED' || train.status === 'BRAKING') ? '#ef4444' : '#fbbf24';
+                ctx.fillStyle = 
+                    (train.status === 'MOVING' || train.status === 'ACCELERATING') ? '#4ade80' : 
+                    (train.status === 'STOPPED' || train.status === 'BRAKING') ? '#ef4444' : 
+                    '#fbbf24';
                 ctx.fillText(` ${train.status}`, xCoord + 50, trainY - 46);
                 ctx.fillStyle = '#ffffff';
                 ctx.fillText(` Speed: ${train.speed}km/h`, xCoord, trainY - 28);
@@ -608,7 +652,12 @@
                             <td class="p-2 text-cyan-400">${r.train_id}</td>
                             <td class="p-2">${r.speed} km/h</td>
                             <td class="p-2">${r.current_segment}</td>
-                            <td class="p-2 ${r.status.includes('WAITING') ? 'text-amber-400' : 'text-green-400'}">${r.status}</td>
+                            <td class="p-2 ${
+                                r.status.includes('WAITING') ? 'text-amber-400' :
+                                r.status.includes('BRAKING') ? 'text-rose-400' : 
+                                r.status.includes('STOPPED') ? 'text-rose-400' :
+                                'text-green-400'
+                            }">${r.status}</td>
                         </tr>
                     `).join('');
                 }
@@ -626,7 +675,10 @@
                             <td class="p-2 text-amber-400">${r.segment_id}</td>
                             <td class="p-2">${r.is_occupied ? '🟢 TRUE' : '⚪ FALSE'}</td>
                             <td class="p-2">${r.switch_locked ? '🔒 LOCKED' : '🔓 OPEN'}</td>
-                            <td class="p-2 text-slate-300">${r.authorized_status || 'CLEAR'}</td>
+                            <td class="p-2 ${
+                                r.authorized_status.includes('CLEAR') ? 'text-green-400' :
+                                'text-rose-400'
+                            }">${r.authorized_status}</td>
                         </tr>
                     `).join('');
                 }
@@ -647,16 +699,24 @@
         }
 
         function switchTab(tabId) {
+            // hide all tabs
             document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+
+            // Reset tab button styles to inactive
             document.querySelectorAll('.nav-tab').forEach(el => {
                 el.classList.remove('text-cyan-400', 'bg-slate-800', 'border', 'border-slate-700');
                 el.classList.add('text-slate-400');
             });
+
+            // Show selected tab
             document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+            // Highlight active tab
             const activeTab = document.getElementById(`tab-${tabId}`);
             activeTab.classList.add('text-cyan-400', 'bg-slate-800', 'border', 'border-slate-700');
             activeTab.classList.remove('text-slate-400');
 
+            // Re-render canvas
             if (tabId === 'dashboard') {
                 setTimeout(renderRailSchematic, 50);
             }
@@ -667,6 +727,39 @@
             renderRailSchematic();
             fetchLiveDatabaseTables();
         };
+
+        async function fetchAIHazardAnalysis() {
+            const indicator = document.getElementById('ai-indicator');
+            const levelEl = document.getElementById('ai-hazard-level');
+            const summaryEl = document.getElementById('ai-summary-text');
+            const listEl = document.getElementById('ai-recommendations-list');
+
+            summaryEl.textContent = "Analyzing live telemetry across MySQL database nodes...";
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/ai/hazard-advisor`);
+                const data = await res.json();
+
+                summaryEl.textContent = data.summary;
+                levelEl.textContent = `${data.hazardLevel} - SYSTEM EVALUATED`;
+
+                if (data.hazardLevel === 'CRITICAL') {
+                    indicator.className = 'w-3 h-3 rounded-full bg-rose-500 animate-ping';
+                    levelEl.className = 'text-sm font-bold text-rose-400';
+                } else if (data.hazardLevel === 'WARNING') {
+                    indicator.className = 'w-3 h-3 rounded-full bg-amber-500';
+                    levelEl.className = 'text-sm font-bold text-amber-400';
+                } else {
+                    indicator.className = 'w-3 h-3 rounded-full bg-emerald-500';
+                    levelEl.className = 'text-sm font-bold text-emerald-400';
+                }
+
+                listEl.innerHTML = data.recommendations.map(rec => `<li>${rec}</li>`).join('');
+            } catch (err) {
+                console.error('Failed to fetch AI hazard advisor:', err);
+                summaryEl.textContent = "Error communicating with AI safety advisory pipeline.";
+            }
+        }
     </script>
 </body>
 </html>

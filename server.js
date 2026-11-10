@@ -1,10 +1,13 @@
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
+const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+const ai = new GoogleGenAI();
 
 const db = mysql.createConnection({
     host: 'localhost',
@@ -59,6 +62,49 @@ app.post('/api/tracks/update', (req, res) => {
         if (err) return res.status(400).json({ error: err.message });
         res.json({ success: true, affectedRows: result.affectedRows });
     });
+});
+
+// AI Hazard Advisor Endpoint powered by Gemini
+app.get('/api/ai/hazard-advisor', async (req, res) => {
+    try {
+        db.query('SELECT * FROM trains', (err, trains) => {
+            if (err) return res.status(500).json({ error: err.message });
+
+            db.query('SELECT * FROM track_segments', async (err2, segments) => {
+                if (err2) return res.status(500).json({ error: err2.message });
+
+                const prompt = `
+                    You are an expert autonomous rail traffic management safety AI.
+                    Analyze the following live telemetry for the Magoo Rail network:
+                    
+                    TRAINS:
+                    ${JSON.stringify(trains, null, 2)}
+                    
+                    TRACK SEGMENTS & INTERLOCKINGS:
+                    ${JSON.stringify(segments, null, 2)}
+                    
+                    Identify any block violations, excessive speeds, headway risks, or bottleneck hazards. 
+                    Provide a JSON response with:
+                    1. "hazardLevel": "NOMINAL" | "WARNING" | "CRITICAL"
+                    2. "summary": A concise 1-sentence operational status.
+                    3. "recommendations": An array of short, actionable safety actions for the dispatcher.
+                `;
+
+                const response = await ai.models.generateContent({
+                    model: 'gemini-3.8-flash',
+                    contents: prompt,
+                    config: {
+                        responseMimeType: 'application/json'
+                    }
+                });
+
+                res.json(JSON.parse(response.text));
+            });
+        });
+    } catch (error) {
+        console.error('AI Hazard Advisor Error:', error);
+        res.status(500).json({ error: 'Failed to generate AI hazard assessment.' });
+    }
 });
 
 app.listen(3000, () => console.log('SQL Pipeline running at http://localhost:3000'));
