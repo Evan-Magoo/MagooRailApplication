@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="en" class="dark h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MR-ACCC — Regional Rail & Interlocking CTC Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'Courier New', 'monospace'],
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+    <style>
+        /* MR-ACCC operations-console refinements */
+        :root { color-scheme: dark; }
+        body { background:
+            radial-gradient(ellipse at 15% -10%, rgba(8,145,178,.12), transparent 42%),
+            radial-gradient(ellipse at 90% 0%, rgba(16,185,129,.07), transparent 34%),
+            #020617; }
+        header { backdrop-filter: blur(14px); background: rgba(15,23,42,.94) !important; }
+        main { max-width: 1720px !important; }
+        .tab-view > div, #view-dashboard > div {
+            box-shadow: 0 12px 34px rgba(0,0,0,.20);
+        }
+        button, select, input { transition: border-color .18s ease, background-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+        button:hover { transform: translateY(-1px); }
+        button:focus-visible, select:focus-visible, input:focus-visible {
+            outline: 2px solid rgba(34,211,238,.9); outline-offset: 2px;
+        }
+        .ctc-grid-bg { box-shadow: inset 0 0 60px rgba(2,6,23,.55); }
+        #networkCanvas { filter: drop-shadow(0 2px 8px rgba(0,0,0,.28)); }
+        #train-fleet-container > div {
+            border-color: rgba(71,85,105,.72);
+            background: linear-gradient(145deg, rgba(15,23,42,.98), rgba(2,6,23,.98));
+        }
+        #train-fleet-container > div:hover {
+            border-color: rgba(34,211,238,.55);
+            box-shadow: 0 10px 28px rgba(8,145,178,.10);
+        }
+        table tbody tr:hover { background: rgba(30,41,59,.55); }
+        @media (max-width: 700px) {
+            header { position: relative !important; }
+            #map-stage-wrapper { height: 430px !important; }
+        }
+
+        /* Custom scrollbar for dark CTC console aesthetics */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .ctc-grid-bg {
+            background-color: #04070e;
+            background-image:
+                linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col font-sans bg-slate-950 text-slate-100 antialiased overflow-x-hidden selection:bg-cyan-500 selection:text-slate-950">
+
+    <!-- Top CTC Header -->
+    <header class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-50">
+        <div class="flex items-center gap-3">
+            <div class="p-2 bg-cyan-950/80 border border-cyan-500/40 rounded-lg text-cyan-400">
+                <i class="fa-solid fa-train-subway text-xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-lg tracking-wide text-slate-100">MR-ACCC</h1>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/50">REGIONAL CTC / NORAC</span>
+                </div>
+                <p class="text-xs text-slate-400">REGIONAL OPERATIONS • Live train tracking, fixed-block signaling & dispatcher-controlled routing</p>
+            </div>
+        </div>
+
+        <nav class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-medium">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-cyan-400 bg-slate-800 border border-slate-700 transition-all">
+                <i class="fa-solid fa-diagram-project"></i> Network Dispatch
+            </button>
+            <button onclick="switchTab('advisor')" id="tab-advisor" class="nav-tab px-3 py-1.5 rounded-lg flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-all">
+                <i class="fa-solid fa-brain"></i> Safety & Delay Advisor
+            </button>
+        </nav>
+
+        <div class="flex items-center gap-4 text-xs font-mono">
+            <div class="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span id="status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                <span id="sim-status-text" class="text-emerald-400 font-semibold uppercase tracking-wider">SYSTEM READY</span>
+            </div>
+            <div class="hidden sm:flex flex-col text-right">
+                <span class="text-slate-400 text-[10px]">CORRIDOR DELAY</span>
+                <span id="total-delay-readout" class="text-amber-400 font-bold">0s</span>
+            </div>
+            <div class="hidden md:flex flex-col text-right">
+                <span class="text-slate-400 text-[10px]">TICK COUNT</span>
+                <span id="global-tick-count" class="text-cyan-400 font-bold">0</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+        <!-- TAB 1: NETWORK DISPATCH -->
+        <div id="view-dashboard" class="tab-view space-y-6">
+
+            <!-- Simulation & Persistence Controls -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button id="btn-start" onclick="NetworkSim.start()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium text-sm flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-play"></i> Start
+                    </button>
+                    <button id="btn-pause" onclick="NetworkSim.pause()" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-medium text-sm flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-pause"></i> Pause
+                    </button>
+                    <button onclick="NetworkSim.step()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg font-medium text-sm flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-forward-step"></i> Step (+1)
+                    </button>
+                    <button onclick="NetworkSim.reset()" class="px-4 py-2 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/50 rounded-lg font-medium text-sm flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-rotate-left"></i> Reset
+                    </button>
+                    <button onclick="persistSnapshotToLocalStorage(true)" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 rounded-lg font-medium text-xs font-mono flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-floppy-disk text-cyan-400"></i> Save Snapshot
+                    </button>
+                    <label class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg font-medium text-xs font-mono flex items-center gap-2 cursor-pointer transition-all">
+                        <i class="fa-solid fa-file-import text-cyan-400"></i> Load .db
+                        <input id="db-file-input" type="file" accept=".db,.sqlite,.sqlite3" class="hidden" onchange="handleDbFileUpload(event)">
+                    </label>
+                    <button onclick="exportDbFile()" class="px-3 py-2 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-200 border border-cyan-800/60 rounded-lg font-medium text-xs font-mono flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-download text-cyan-400"></i> Export .db
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-4 text-xs font-mono bg-slate-950 px-4 py-2 rounded-lg border border-slate-800 flex-wrap">
+                    <div><span class="text-slate-400">Main Line:</span> <span class="text-cyan-400 font-bold">2-Track Bidirectional</span></div>
+                    <div class="border-r border-slate-800 h-4"></div>
+                    <div><span class="text-slate-400">Active Trains:</span> <span id="dash-active-trains" class="text-emerald-400 font-bold">6</span></div>
+                    <div class="border-r border-slate-800 h-4"></div>
+                    <div><span class="text-slate-400">Storage:</span> <span id="dash-db-status" class="text-emerald-400 font-bold">Loading SQLite...</span></div>
+                </div>
+            </div>
+
+            <!-- Hazard & Dispatch Drills -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-mono uppercase tracking-wider text-amber-400 font-bold mr-1">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Interlocking & Hazard Drills:
+                    </span>
+                    <button onclick="triggerHazardDrill('MAIN_T2_BAD')" class="px-3 py-1.5 bg-rose-950/90 hover:bg-rose-900 text-rose-200 border border-rose-700/60 rounded-lg text-xs font-mono flex items-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-bolt text-rose-400"></i> Fault Main T2 (ML-T2-B2)
+                    </button>
+                    <button onclick="triggerHazardDrill('NORTH_MAINT')" class="px-3 py-1.5 bg-amber-950/90 hover:bg-amber-900 text-amber-200 border border-amber-700/60 rounded-lg text-xs font-mono flex items-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-helmet-safety text-amber-400"></i> MOW North Branch (NB-B2)
+                    </button>
+                    <button onclick="triggerHazardDrill('SOUTH_SIGNAL')" class="px-3 py-1.5 bg-orange-950/90 hover:bg-orange-900 text-orange-200 border border-orange-700/60 rounded-lg text-xs font-mono flex items-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-traffic-light text-orange-400"></i> South Junction Fault (ME-B1)
+                    </button>
+                    <button onclick="clearAllBlockHazards()" class="px-3 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 rounded-lg text-xs font-mono flex items-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-check-double text-emerald-400"></i> Clear All Blocks
+                    </button>
+                </div>
+                <div id="active-hazard-summary" class="text-xs font-mono text-emerald-400">
+                    0 Bad / Maintenance Blocks Active
+                </div>
+            </div>
+
+            <!-- LARGE REGIONAL NETWORK MAP + BLOCK / SIGNAL INSPECTOR -->
+            <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                <!-- Large Network Map Stage (3 Columns on XL) -->
+                <div class="xl:col-span-3 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col justify-between space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                        <div>
+                            <h2 class="font-bold text-slate-100 flex items-center gap-2 text-sm md:text-base">
+                                <i class="fa-solid fa-route text-cyan-400"></i> Live Network Schematic — Train Positions, Block Occupancy & CTC Signals
+                            </h2>
+                            <p class="text-xs text-slate-400 font-mono mt-0.5">Train markers advance continuously through each route block • Select a signal block to inspect occupancy and authority.</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs font-mono flex-wrap">
+                            <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>Clear (G/G)</span>
+                            <span class="flex items-center gap-1.5 text-lime-300"><span class="w-2.5 h-2.5 rounded-full bg-lime-400 inline-block"></span>Appr Med (Y/G)</span>
+                            <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>Approach (Y/R)</span>
+                            <span class="flex items-center gap-1.5 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>Stop (R/R)</span>
+                        </div>
+                    </div>
+
+                    <div id="map-stage-wrapper" class="relative ctc-grid-bg rounded-xl border border-slate-800 p-2 h-[620px] flex items-center justify-center overflow-hidden">
+                        <canvas id="networkCanvas"
+                            onmousemove="handleCanvasHover(event)"
+                            onmouseleave="clearCanvasHover()"
+                            onclick="handleCanvasClick(event)"
+                            class="w-full h-full block cursor-pointer"></canvas>
+
+                        <!-- Interactive Hover Tooltip Card -->
+                        <div id="map-hover-tooltip" class="hidden pointer-events-none absolute z-30 max-w-xs bg-slate-950/95 border border-cyan-500/60 rounded-xl p-3 shadow-2xl text-xs font-mono space-y-1.5">
+                            <div id="tooltip-title" class="font-bold text-cyan-300 text-xs"></div>
+                            <div id="tooltip-body" class="text-slate-200 text-[11px] space-y-1 leading-snug"></div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Signal Block Strip -->
+                    <div id="block-strip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2"></div>
+                </div>
+
+                <!-- Interlocking & Signal Control Panel (1 Column on XL) -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl flex flex-col justify-between space-y-4">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h2 class="font-bold text-slate-100 flex items-center gap-2 text-sm font-mono">
+                                <i class="fa-solid fa-traffic-light text-amber-400"></i> Interlocking & Block Control
+                            </h2>
+                            <span id="selected-block-badge" class="px-2 py-0.5 rounded text-xs font-mono bg-cyan-950 text-cyan-300 border border-cyan-700/50">ME-B2</span>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="block-selector" class="block text-[11px] font-mono text-slate-400">SIGNALED BLOCK / STATION ZONE</label>
+                            <select id="block-selector" onchange="selectBlock(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500"></select>
+                        </div>
+
+                        <div id="selected-block-telemetry" class="bg-slate-950 border border-slate-800 rounded-lg p-3.5 space-y-2 text-xs font-mono"></div>
+
+                        <div class="space-y-1.5">
+                            <label for="block-hazard-reason" class="block text-[11px] font-mono text-slate-400">DISPATCH / WORK ORDER NOTE</label>
+                            <input id="block-hazard-reason" type="text" placeholder="e.g., Interlocking relay test, rail defect, MOW ballast" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-2 pt-1">
+                            <button onclick="setBlockOperationalState(selectedBlockId, 'BAD')" class="w-full px-3 py-2 bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-700/60 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all">
+                                <i class="fa-solid fa-ban text-rose-400"></i> Stop Aspect / Mark BAD
+                            </button>
+                            <button onclick="setBlockOperationalState(selectedBlockId, 'MAINTENANCE')" class="w-full px-3 py-2 bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700/60 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all">
+                                <i class="fa-solid fa-wrench text-amber-400"></i> Approach/Restrict (MAINT)
+                            </button>
+                            <button onclick="toggleBlockSwitchLock(selectedBlockId)" class="w-full px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all">
+                                <i class="fa-solid fa-lock text-cyan-400"></i> Toggle Interlocking Switch Lock
+                            </button>
+                            <button onclick="setBlockOperationalState(selectedBlockId, 'NORMAL')" class="w-full px-3 py-2 bg-emerald-950 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all">
+                                <i class="fa-solid fa-circle-check text-emerald-400"></i> Clear Signal / NORMAL
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-400 font-mono border-t border-slate-800 pt-3 leading-relaxed">
+                        Station platforms are full signaled block sections. Trains now traverse blocks over sustained intervals, dwell at stations, and may change branches only after physically returning to the shared 30th Street hub. 4-aspect fixed-block signals step speeds down across Clear → Approach Medium → Approach → Stop.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ADD TRAIN + MULTI-TRAIN FLEET & ROUTE ASSIGNER -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                    <h2 class="font-bold text-slate-200 flex items-center gap-2 text-sm font-mono">
+                        <i class="fa-solid fa-train text-cyan-400"></i> Multi-Train Consist, Station Stops & Route Assignment
+                    </h2>
+                    <div class="flex items-center gap-2 flex-wrap text-xs font-mono">
+                        <select id="new-train-route" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200">
+                            <option value="PAOLI-MAIN-EB">Paoli → 30th St (Main T1 EB)</option>
+                            <option value="PAOLI-MAIN-WB">30th St → Paoli (Main T2 WB)</option>
+                            <option value="NORTH-DOYLESTOWN">30th St → Doylestown (North Branch)</option>
+                            <option value="NORTH-WARMINSTER">30th St → Warminster (Warminster Branch)</option>
+                            <option value="EAST-TRENTON">30th St → Trenton (Northeast Corridor)</option>
+                            <option value="EAST-FOXCHASE">30th St → Fox Chase (Fox Chase Branch)</option>
+                            <option value="SOUTH-MEDIA-ELWYN">30th St → Elwyn (Media/Elwyn Line)</option>
+                            <option value="SOUTH-AIRPORT">30th St → Airport (Airport Line)</option>
+                        </select>
+                        <button onclick="spawnAdditionalTrain()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Dispatch Train
+                        </button>
+                    </div>
+                </div>
+                <div id="train-fleet-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- LIVE SQLITE TABLES -->
+            <div class="gap-6 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h2 class="font-bold text-slate-200 flex items-center gap-2 text-sm font-mono">
+                                <i class="fa-solid fa-database text-cyan-400"></i> SQLITE + localStorage: trains
+                            </h2>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
+                                        <th class="p-2">TRAIN</th>
+                                        <th class="p-2">ROUTE / DIR</th>
+                                        <th class="p-2">SPEED</th>
+                                        <th class="p-2">BLOCK</th>
+                                        <th class="p-2">DELAY</th>
+                                        <th class="p-2">STATUS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sql-trains-tbody" class="divide-y divide-slate-800 text-slate-300"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                            <h3 class="font-bold text-slate-200 flex items-center gap-2 text-sm font-mono">
+                                <i class="fa-solid fa-database text-emerald-400"></i> SQLITE + localStorage: track_segments
+                            </h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900 text-slate-400 border-b border-slate-800">
+                                        <th class="p-2">BLOCK</th>
+                                        <th class="p-2">OCC</th>
+                                        <th class="p-2">LOCK</th>
+                                        <th class="p-2">MAINT</th>
+                                        <th class="p-2">SIGNAL / STATE</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sql-segments-tbody" class="divide-y divide-slate-800 text-slate-300"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid pt-4">
+                    <button onclick="fetchLiveDatabaseTables()" class="px-2 py-2 bg-slate-800 hover:bg-slate-700 text-sm rounded-xl text-slate-300 gap-2 font-mono">
+                        <i class="fa-solid fa-rotate-right text-emerald-400"></i> Refresh SQLite Tables
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: SAFETY & DELAY ADVISOR -->
+        <div id="view-advisor" class="tab-view hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-brain text-cyan-400"></i> Corridor Safety & Delay Mitigation Advisor
+                    </h2>
+                    <button onclick="fetchAIHazardAnalysis()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-xs font-mono rounded text-white transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Run Corridor Safety Scan
+                    </button>
+                </div>
+
+                <div id="ai-status-banner" class="p-4 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div id="ai-indicator" class="w-3 h-3 rounded-full bg-emerald-500"></div>
+                        <div>
+                            <div class="text-xs font-mono text-slate-400">CURRENT HAZARD LEVEL</div>
+                            <div id="ai-hazard-level" class="text-sm font-bold text-emerald-400">NOMINAL - SYSTEM SECURE</div>
+                        </div>
+                    </div>
+                    <span class="text-xs font-mono text-slate-500">SQLite + localStorage Telemetry</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
+                        <h3 class="text-xs font-mono text-cyan-400 font-bold">OPERATIONAL SUMMARY</h3>
+                        <p id="ai-summary-text" class="text-xs text-slate-300 leading-relaxed">
+                            Click "Run Corridor Safety Scan" to evaluate double-track main line headways, signaled branch movements, station dwells, work zones, and train delays.
+                        </p>
+                    </div>
+                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2">
+                        <h3 class="text-xs font-mono text-amber-400 font-bold">DISPATCHER DIRECTIVES</h3>
+                        <ul id="ai-recommendations-list" class="text-xs text-slate-300 space-y-1.5 list-disc pl-4 font-mono">
+                            <li>No active safety directives required.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Human-in-the-Loop Dispatcher Approval Queue -->
+                <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                        <div>
+                            <h3 class="text-xs font-mono text-cyan-400 font-bold">HUMAN-IN-THE-LOOP DISPATCHER APPROVAL QUEUE</h3>
+                            <p class="text-[11px] font-mono text-slate-400">AI proposals remain advisory until explicitly approved by the dispatcher; deterministic CTC rules still enforce hard safety locks.</p>
+                        </div>
+                        <span id="ai-approval-audit-count" class="text-xs font-mono text-slate-400">0 Pending • 0 Approved • 0 Rejected</span>
+                    </div>
+                    <div id="ai-directives-approval-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs font-mono">
+                        <div class="text-slate-400">Run a Corridor Safety Scan to generate human-reviewed dispatch directives.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const STORAGE_KEY_DB_B64 = 'mr_accc_network_db_v3';
+        const STORAGE_KEY_SIM_META = 'mr_accc_network_meta_v3';
+        const SAVE_THROTTLE_MS = 1000;
+
+        // Every station platform AND intermediate track segment is a distinct signaled block section
+        // Connected by insulated block boundaries, dual-aspect signals, and point-to-segment hit geometry
+        const BLOCK_DEFS = [
+            // Western Main Line Station & Line Blocks (Double Track: T1 Eastbound, T2 Westbound)
+            { id: 'STN-PAOLI', name: 'Paoli Station Block', track: 'STATION', isStation: true, singleTrack: false, pts: [{x: 0.05, y: 0.36}, {x: 0.11, y: 0.36}] },
+            { id: 'ML-T1-B1', name: 'Paoli – Ardmore (Main T1 EB)', track: 'MAIN-T1', isStation: false, singleTrack: false, pts: [{x: 0.11, y: 0.34}, {x: 0.24, y: 0.41}] },
+            { id: 'ML-T2-B3', name: 'Ardmore – Paoli (Main T2 WB)', track: 'MAIN-T2', isStation: false, singleTrack: false, pts: [{x: 0.24, y: 0.46}, {x: 0.11, y: 0.39}] },
+
+            { id: 'STN-ARDMORE', name: 'Ardmore / Bryn Mawr Station Block', track: 'STATION', isStation: true, singleTrack: false, pts: [{x: 0.24, y: 0.435}, {x: 0.30, y: 0.435}] },
+            { id: 'ML-T1-B2', name: 'Ardmore – 30th St (Main T1 EB)', track: 'MAIN-T1', isStation: false, singleTrack: false, pts: [{x: 0.30, y: 0.42}, {x: 0.43, y: 0.50}] },
+            { id: 'ML-T2-B2', name: '30th St – Ardmore (Main T2 WB)', track: 'MAIN-T2', isStation: false, singleTrack: false, pts: [{x: 0.43, y: 0.55}, {x: 0.30, y: 0.47}] },
+
+            { id: 'STN-30TH', name: '30th St / Suburban Hub Block', track: 'STATION', isStation: true, singleTrack: false, pts: [{x: 0.43, y: 0.525}, {x: 0.54, y: 0.525}] },
+
+            // North Branch (30th St -> North Broad -> Glenside -> Doylestown / Warminster)
+            { id: 'NB-B1', name: '30th St – Glenside Line Block', track: 'NORTH', isStation: false, singleTrack: true, pts: [{x: 0.52, y: 0.50}, {x: 0.54, y: 0.36}] },
+            { id: 'STN-GLENSIDE', name: 'Glenside / Jenkintown Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.51, y: 0.335}, {x: 0.57, y: 0.335}] },
+            { id: 'NB-B2', name: 'Glenside – Lansdale Line Block', track: 'NORTH', isStation: false, singleTrack: true, pts: [{x: 0.53, y: 0.31}, {x: 0.52, y: 0.17}] },
+            { id: 'STN-DOYLESTOWN', name: 'Doylestown Terminal Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.48, y: 0.08}, {x: 0.55, y: 0.08}] },
+            { id: 'NB-B3', name: 'Lansdale – Doylestown Approach Block', track: 'NORTH', isStation: false, singleTrack: true, pts: [{x: 0.52, y: 0.17}, {x: 0.515, y: 0.105}] },
+
+            // Warminster Branch (splits from Glenside Station Block)
+            { id: 'WM-B1', name: 'Glenside – Warminster Line Block', track: 'WARMINSTER', isStation: false, singleTrack: true, pts: [{x: 0.57, y: 0.32}, {x: 0.67, y: 0.18}] },
+            { id: 'STN-WARMINSTER', name: 'Warminster Terminal Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.65, y: 0.155}, {x: 0.72, y: 0.155}] },
+
+            // Northeast & Fox Chase Lines (split east from 30th St / Suburban Hub)
+            { id: 'NE-B1', name: 'Hub – Frankford Jct Line Block', track: 'NORTHEAST', isStation: false, singleTrack: true, pts: [{x: 0.54, y: 0.51}, {x: 0.71, y: 0.38}] },
+            { id: 'STN-FRANKFORD', name: 'Frankford Jct Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.71, y: 0.365}, {x: 0.77, y: 0.365}] },
+            { id: 'NE-B2', name: 'Frankford Jct – Trenton Line Block', track: 'NORTHEAST', isStation: false, singleTrack: true, pts: [{x: 0.77, y: 0.35}, {x: 0.89, y: 0.24}] },
+            { id: 'STN-TRENTON', name: 'Trenton Transit Ctr Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.89, y: 0.215}, {x: 0.96, y: 0.215}] },
+
+            { id: 'FC-B1', name: 'Frankford Jct – Fox Chase Line Block', track: 'FOXCHASE', isStation: false, singleTrack: true, pts: [{x: 0.77, y: 0.38}, {x: 0.86, y: 0.45}] },
+            { id: 'STN-FOXCHASE', name: 'Fox Chase Terminal Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.86, y: 0.465}, {x: 0.93, y: 0.465}] },
+
+            // Media / Elwyn Line (south-west from 30th St Hub)
+            { id: 'ME-B1', name: '30th St – Media Line Block', track: 'MEDIA', isStation: false, singleTrack: true, pts: [{x: 0.44, y: 0.55}, {x: 0.33, y: 0.70}] },
+            { id: 'STN-MEDIA', name: 'Media Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.29, y: 0.725}, {x: 0.35, y: 0.725}] },
+            { id: 'ME-B2', name: 'Media – Elwyn Line Block', track: 'MEDIA', isStation: false, singleTrack: true, pts: [{x: 0.31, y: 0.75}, {x: 0.21, y: 0.87}] },
+            { id: 'STN-ELWYN', name: 'Elwyn Terminal Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.16, y: 0.895}, {x: 0.23, y: 0.895}] },
+
+            // Airport Line (south from 30th St Hub)
+            { id: 'AP-B1', name: '30th St – Airport Line Block', track: 'AIRPORT', isStation: false, singleTrack: true, pts: [{x: 0.50, y: 0.55}, {x: 0.53, y: 0.85}] },
+            { id: 'STN-AIRPORT', name: 'Airport Terminals Station Block', track: 'STATION', isStation: true, singleTrack: true, pts: [{x: 0.50, y: 0.875}, {x: 0.57, y: 0.875}] }
+        ];
+
+        const BLOCK_MAP = new Map(BLOCK_DEFS.map(b => [b.id, b]));
+
+        // Routes traverse alternating Station Blocks and Line Blocks
+        const ROUTES = new Map([
+            ['PAOLI-MAIN-EB', {
+                id: 'PAOLI-MAIN-EB',
+                label: 'Main Line T1 (Paoli ↔ 30th St)',
+                blocks: ['STN-PAOLI', 'ML-T1-B1', 'STN-ARDMORE', 'ML-T1-B2', 'STN-30TH'],
+                maxSpeed: 85
+            }],
+            ['PAOLI-MAIN-WB', {
+                id: 'PAOLI-MAIN-WB',
+                label: 'Main Line T2 (30th St ↔ Paoli)',
+                blocks: ['STN-30TH', 'ML-T2-B2', 'STN-ARDMORE', 'ML-T2-B3', 'STN-PAOLI'],
+                maxSpeed: 85
+            }],
+            ['NORTH-DOYLESTOWN', {
+                id: 'NORTH-DOYLESTOWN',
+                label: 'North Branch (30th St ↔ Doylestown)',
+                blocks: ['STN-30TH', 'NB-B1', 'STN-GLENSIDE', 'NB-B2', 'NB-B3', 'STN-DOYLESTOWN'],
+                maxSpeed: 70
+            }],
+            ['NORTH-WARMINSTER', {
+                id: 'NORTH-WARMINSTER',
+                label: 'Warminster Line (30th St ↔ Warminster)',
+                blocks: ['STN-30TH', 'NB-B1', 'STN-GLENSIDE', 'WM-B1', 'STN-WARMINSTER'],
+                maxSpeed: 70
+            }],
+            ['EAST-TRENTON', {
+                id: 'EAST-TRENTON',
+                label: 'Northeast Line (30th St ↔ Trenton)',
+                blocks: ['STN-30TH', 'NE-B1', 'STN-FRANKFORD', 'NE-B2', 'STN-TRENTON'],
+                maxSpeed: 80
+            }],
+            ['EAST-FOXCHASE', {
+                id: 'EAST-FOXCHASE',
+                label: 'Fox Chase Line (30th St ↔ Fox Chase)',
+                blocks: ['STN-30TH', 'NE-B1', 'STN-FRANKFORD', 'FC-B1', 'STN-FOXCHASE'],
+                maxSpeed: 65
+            }],
+            ['SOUTH-MEDIA-ELWYN', {
+                id: 'SOUTH-MEDIA-ELWYN',
+                label: 'Media/Elwyn Line (30th St ↔ Elwyn)',
+                blocks: ['STN-30TH', 'ME-B1', 'STN-MEDIA', 'ME-B2', 'STN-ELWYN'],
+                maxSpeed: 65
+            }],
+            ['SOUTH-AIRPORT', {
+                id: 'SOUTH-AIRPORT',
+                label: 'Airport Line (30th St ↔ Airport)',
+                blocks: ['STN-30TH', 'AP-B1', 'STN-AIRPORT'],
+                maxSpeed: 65
+            }]
+        ]);
+
+        let sqlDb = null;
+        let lastSavedAt = 0;
+        let selectedBlockId = 'ME-B2';
+        let canvasHitTargets = [];
+        let extraTrainCounter = 1;
+        let hoverTarget = null;
+        let pendingAiDirectives = [];
+        let aiAuditCounters = { pending: 0, approved: 0, rejected: 0 };
+
+        function normalizeSqlForSqlite(rawSql) {
+            if (!rawSql || typeof rawSql !== 'string') return '';
+            return rawSql.replace(/\bTRUE\b/gi, '1').replace(/\bFALSE\b/gi, '0');
+        }
+
+        function uint8ToBase64(bytes) {
+            let binary = '';
+            const chunkSize = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunkSize) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+            }
+            return btoa(binary);
+        }
+
+        function base64ToUint8(b64) {
+            const binary = atob(b64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        function persistSnapshotToLocalStorage(force = false) {
+            if (!sqlDb) return;
+            const now = Date.now();
+            if (!force && (now - lastSavedAt) < SAVE_THROTTLE_MS) return;
+
+            try {
+                localStorage.setItem(STORAGE_KEY_DB_B64, uint8ToBase64(sqlDb.export()));
+                const meta = {
+                    tickCount: NetworkSim.tickCount,
+                    selectedBlockId,
+                    extraTrainCounter,
+                    trains: NetworkSim.trains.map(t => ({
+                        id: t.id,
+                        name: t.name,
+                        routeId: t.routeId,
+                        direction: t.direction,
+                        routeIndex: t.routeIndex,
+                        progress: t.progress,
+                        desiredSpeed: t.desiredSpeed,
+                        targetSpeed: t.targetSpeed,
+                        speed: t.speed,
+                        currentSegment: t.currentSegment,
+                        status: t.status,
+                        signalAspect: t.signalAspect,
+                        delaySeconds: t.delaySeconds,
+                        dwellTicks: t.dwellTicks,
+                        stationStopTicks: t.stationStopTicks,
+                        completedTrips: t.completedTrips,
+                        autoMode: t.autoMode
+                    })),
+                    updatedAt: new Date().toISOString()
+                };
+                localStorage.setItem(STORAGE_KEY_SIM_META, JSON.stringify(meta));
+                lastSavedAt = now;
+            } catch (err) {
+                console.warn('Snapshot save failed:', err);
+            }
+        }
+
+        function restoreSimMetaFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_SIM_META);
+                if (!raw) return false;
+                const meta = JSON.parse(raw);
+                if (!Array.isArray(meta.trains) || meta.trains.length === 0) return false;
+
+                NetworkSim.tickCount = Number(meta.tickCount) || 0;
+                document.getElementById('global-tick-count').textContent = NetworkSim.tickCount;
+                extraTrainCounter = Number(meta.extraTrainCounter) || 1;
+                if (meta.selectedBlockId && BLOCK_MAP.has(meta.selectedBlockId)) selectedBlockId = meta.selectedBlockId;
+
+                NetworkSim.trains = meta.trains.map(m => {
+                    const routeId = ROUTES.has(m.routeId) ? m.routeId : 'PAOLI-MAIN-EB';
+                    const tr = new Train(m.id, m.name, routeId, Number(m.desiredSpeed) || 55, Number(m.direction) === -1 ? -1 : 1, Number(m.routeIndex) || 0);
+                    tr.progress = Math.max(0, Math.min(1, Number(m.progress) || 0));
+                    tr.desiredSpeed = Number(m.desiredSpeed) || 55;
+                    tr.targetSpeed = Number(m.targetSpeed) || 55;
+                    tr.speed = Number(m.speed) || 0;
+                    tr.currentSegment = tr.getRouteBlocks()[tr.routeIndex] || tr.currentSegment;
+                    tr.status = m.status || 'MOVING';
+                    tr.signalAspect = m.signalAspect || 'CLEAR';
+                    tr.delaySeconds = Number(m.delaySeconds) || 0;
+                    tr.dwellTicks = Number(m.dwellTicks) || 0;
+                    tr.stationStopTicks = Number(m.stationStopTicks) || 0;
+                    tr.completedTrips = Number(m.completedTrips) || 0;
+                    tr.autoMode = m.autoMode !== false;
+                    return tr;
+                });
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function ensureSchemaAndSeed(db, forceSeed = false) {
+            db.run(`
+                CREATE TABLE IF NOT EXISTS track_segments (
+                    segment_id TEXT PRIMARY KEY,
+                    is_occupied INTEGER NOT NULL DEFAULT 0,
+                    switch_locked INTEGER NOT NULL DEFAULT 1,
+                    maintenance_mode INTEGER NOT NULL DEFAULT 0,
+                    bad_order INTEGER NOT NULL DEFAULT 0,
+                    hazard_note TEXT NOT NULL DEFAULT '',
+                    authorized_status TEXT NOT NULL DEFAULT 'CLEAR'
+                );
+
+                CREATE TABLE IF NOT EXISTS trains (
+                    train_id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    route_id TEXT NOT NULL DEFAULT 'PAOLI-MAIN-EB',
+                    direction INTEGER NOT NULL DEFAULT 1,
+                    speed REAL NOT NULL DEFAULT 0,
+                    target_speed REAL NOT NULL DEFAULT 0,
+                    current_segment TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'STOPPED',
+                    delay_seconds INTEGER NOT NULL DEFAULT 0,
+                    FOREIGN KEY (current_segment) REFERENCES track_segments(segment_id) ON UPDATE CASCADE
+                );
+            `);
+
+            const res = db.exec("SELECT COUNT(*) AS cnt FROM track_segments;");
+            const count = res.length > 0 && res[0].values.length > 0 ? res[0].values[0][0] : 0;
+
+            if (forceSeed || count === 0) {
+                for (const b of BLOCK_DEFS) {
+                    db.run(
+                        "INSERT OR REPLACE INTO track_segments (segment_id, is_occupied, switch_locked, maintenance_mode, bad_order, hazard_note, authorized_status) VALUES (?, 0, 1, 0, 0, '', 'CLEAR');",
+                        [b.id]
+                    );
+                }
+                seedTrainsInSql(db);
+                syncAllOccupanciesToSql(db);
+            }
+        }
+
+        function seedTrainsInSql(db) {
+            db.run("DELETE FROM trains;");
+            const initial = [
+                ['T-501', 'Paoli Exp 501', 'PAOLI-MAIN-EB', 1, 65, 65, 'ML-T1-B1', 'MOVING', 0],
+                ['T-502', 'Main Local 502', 'PAOLI-MAIN-WB', 1, 55, 55, 'ML-T2-B2', 'MOVING', 0],
+                ['T-701', 'Doylestown 701', 'NORTH-DOYLESTOWN', 1, 55, 55, 'NB-B1', 'MOVING', 0],
+                ['T-801', 'Trenton Exp 801', 'EAST-TRENTON', 1, 65, 65, 'NE-B1', 'MOVING', 0],
+                ['T-301', 'Media/Elwyn 301', 'SOUTH-MEDIA-ELWYN', 1, 50, 50, 'ME-B2', 'MOVING', 0],
+                ['T-901', 'Airport Exp 901', 'SOUTH-AIRPORT', 1, 55, 55, 'AP-B1', 'MOVING', 0]
+            ];
+            for (const row of initial) {
+                db.run("INSERT INTO trains (train_id, name, route_id, direction, speed, target_speed, current_segment, status, delay_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);", row);
+            }
+        }
+
+        function syncAllOccupanciesToSql(db = sqlDb) {
+            if (!db) return;
+            for (const b of BLOCK_DEFS) {
+                const recRows = db.exec(`SELECT bad_order, maintenance_mode FROM track_segments WHERE segment_id = '${b.id}';`);
+                const bad = recRows[0]?.values[0]?.[0] ? 1 : 0;
+                const maint = recRows[0]?.values[0]?.[1] ? 1 : 0;
+                const occ = NetworkSim.trains.some(t => t.currentSegment === b.id) ? 1 : 0;
+                const cond = bad ? 'BAD_BLOCK' : (maint ? 'MAINTENANCE' : (occ ? 'OCCUPIED' : 'CLEAR'));
+                db.run(`UPDATE track_segments SET is_occupied = ${occ}, authorized_status = '${cond}' WHERE segment_id = '${b.id}';`);
+            }
+        }
+
+        function queryLocalDb(rawSql, params = [], options = { persist: true }) {
+            if (!sqlDb) return [];
+            const normalized = normalizeSqlForSqlite(rawSql).trim();
+            const firstVerb = normalized.split(/\s+/)[0].toUpperCase();
+            if (firstVerb === 'SELECT' || firstVerb === 'PRAGMA' || firstVerb === 'WITH') {
+                const stmt = sqlDb.prepare(normalized);
+                stmt.bind(params);
+                const rows = [];
+                while (stmt.step()) rows.push(stmt.getAsObject());
+                stmt.free();
+                return rows;
+            } else {
+                sqlDb.run(normalized, params);
+                if (options.persist) persistSnapshotToLocalStorage(false);
+                return { changes: sqlDb.getRowsModified() };
+            }
+        }
+
+        function getSegmentRecord(segId) {
+            if (!sqlDb) {
+                return { segment_id: segId, is_occupied: 0, switch_locked: 1, maintenance_mode: 0, bad_order: 0, hazard_note: '', authorized_status: 'CLEAR' };
+            }
+            const rows = queryLocalDb('SELECT * FROM track_segments WHERE segment_id = ?;', [segId], { persist: false });
+            return rows[0] || { segment_id: segId, is_occupied: 0, switch_locked: 1, maintenance_mode: 0, bad_order: 0, hazard_note: '', authorized_status: 'CLEAR' };
+        }
+
+        function computeSegmentCondition(segRecord, hasTrain) {
+            if (Number(segRecord.bad_order) === 1) return 'BAD_BLOCK';
+            if (Number(segRecord.maintenance_mode) === 1) return 'MAINTENANCE';
+            if (hasTrain || Number(segRecord.is_occupied) === 1) return 'OCCUPIED';
+            return 'CLEAR';
+        }
+
+        function populateBlockSelector() {
+            const sel = document.getElementById('block-selector');
+            if (!sel) return;
+            sel.innerHTML = BLOCK_DEFS.map(b =>
+                `<option value="${b.id}">${b.id} — ${b.name} (${b.track})</option>`
+            ).join('');
+            sel.value = selectedBlockId;
+        }
+
+        function selectBlock(segId) {
+            if (!BLOCK_MAP.has(segId)) return;
+            selectedBlockId = segId;
+            const sel = document.getElementById('block-selector');
+            if (sel && sel.value !== segId) sel.value = segId;
+            document.getElementById('selected-block-badge').textContent = segId;
+            const rec = getSegmentRecord(segId);
+            const noteInput = document.getElementById('block-hazard-reason');
+            if (noteInput) noteInput.value = rec.hazard_note || '';
+            renderBlockInspector();
+            renderNetworkCanvas();
+        }
+
+        function setBlockOperationalState(segId, mode) {
+            if (!sqlDb || !BLOCK_MAP.has(segId)) return;
+            const noteInput = document.getElementById('block-hazard-reason');
+            const customNote = (noteInput && noteInput.value.trim()) ? noteInput.value.trim() : '';
+            const occ = NetworkSim.trains.some(t => t.currentSegment === segId);
+
+            if (mode === 'BAD') {
+                queryLocalDb(
+                    `UPDATE track_segments SET bad_order = 1, maintenance_mode = 0, switch_locked = 1, hazard_note = ?, authorized_status = 'BAD_BLOCK' WHERE segment_id = ?;`,
+                    [customNote || 'Signal / track circuit STOP fault', segId]
+                );
+            } else if (mode === 'MAINTENANCE') {
+                queryLocalDb(
+                    `UPDATE track_segments SET maintenance_mode = 1, bad_order = 0, switch_locked = 1, hazard_note = ?, authorized_status = 'MAINTENANCE' WHERE segment_id = ?;`,
+                    [customNote || 'MOW / interlocking maintenance speed restriction', segId]
+                );
+            } else {
+                queryLocalDb(
+                    `UPDATE track_segments SET bad_order = 0, maintenance_mode = 0, hazard_note = '', authorized_status = ? WHERE segment_id = ?;`,
+                    [occ ? 'OCCUPIED' : 'CLEAR', segId]
+                );
+                if (noteInput) noteInput.value = '';
+            }
+            persistSnapshotToLocalStorage(true);
+            renderBlockInspector();
+            renderNetworkCanvas();
+            fetchLiveDatabaseTables();
+        }
+
+        function toggleBlockSwitchLock(segId) {
+            if (!sqlDb || !BLOCK_MAP.has(segId)) return;
+            const rec = getSegmentRecord(segId);
+            const nextLock = Number(rec.switch_locked) === 1 ? 0 : 1;
+            queryLocalDb('UPDATE track_segments SET switch_locked = ? WHERE segment_id = ?;', [nextLock, segId]);
+            persistSnapshotToLocalStorage(true);
+            renderBlockInspector();
+            renderNetworkCanvas();
+            fetchLiveDatabaseTables();
+        }
+
+        function triggerHazardDrill(type) {
+            if (!sqlDb) return;
+            if (type === 'MAIN_T2_BAD') {
+                selectBlock('ML-T2-B2');
+                document.getElementById('block-hazard-reason').value = 'Track circuit drop on Main Line Track 2';
+                setBlockOperationalState('ML-T2-B2', 'BAD');
+            } else if (type === 'NORTH_MAINT') {
+                selectBlock('NB-B2');
+                document.getElementById('block-hazard-reason').value = 'MOW surfacing & switch inspection at Lansdale';
+                setBlockOperationalState('NB-B2', 'MAINTENANCE');
+            } else if (type === 'SOUTH_SIGNAL') {
+                selectBlock('ME-B1');
+                document.getElementById('block-hazard-reason').value = 'Interlocking signal stop on Media Line';
+                setBlockOperationalState('ME-B1', 'BAD');
+            }
+        }
+
+        function clearAllBlockHazards() {
+            if (!sqlDb) return;
+            for (const b of BLOCK_DEFS) {
+                const occ = NetworkSim.trains.some(t => t.currentSegment === b.id);
+                queryLocalDb(
+                    `UPDATE track_segments SET bad_order = 0, maintenance_mode = 0, hazard_note = '', authorized_status = ? WHERE segment_id = ?;`,
+                    [occ ? 'OCCUPIED' : 'CLEAR', b.id],
+                    { persist: false }
+                );
+            }
+            const noteInput = document.getElementById('block-hazard-reason');
+            if (noteInput) noteInput.value = '';
+            persistSnapshotToLocalStorage(true);
+            renderBlockInspector();
+            renderNetworkCanvas();
+            fetchLiveDatabaseTables();
+        }
+
+        function renderBlockInspector() {
+            const container = document.getElementById('selected-block-telemetry');
+            const def = BLOCK_MAP.get(selectedBlockId);
+            if (!container || !def) return;
+            const rec = getSegmentRecord(selectedBlockId);
+            const occupant = NetworkSim.trains.find(t => t.currentSegment === selectedBlockId);
+            const cond = computeSegmentCondition(rec, !!occupant);
+            const condColor =
+                cond === 'BAD_BLOCK' ? 'text-rose-400' :
+                cond === 'MAINTENANCE' ? 'text-amber-400' :
+                cond === 'OCCUPIED' ? 'text-purple-400' : 'text-emerald-400';
+
+            container.innerHTML = `
+                <div class="flex justify-between"><span class="text-slate-400">BLOCK TYPE:</span><span class="${def.isStation ? 'text-cyan-300 font-bold' : 'text-slate-200'}">${def.isStation ? 'STATION PLATFORM BLOCK' : 'LINE SIGNAL BLOCK'}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">CORRIDOR:</span><span class="text-cyan-300">${def.track}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">SIGNALING:</span><span class="${def.singleTrack ? 'text-amber-300' : 'text-emerald-300'}">${def.singleTrack ? '4-ASPECT SINGLE-LINE CTC' : '4-ASPECT DOUBLE-TRACK'}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">STATE:</span><span class="font-bold ${condColor}">${cond}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">OCCUPANT:</span><span class="text-slate-200">${occupant ? `${occupant.id} (${occupant.direction > 0 ? 'OUT →' : 'IN ←'})` : 'CLEAR'}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">SWITCH LOCK:</span><span class="${Number(rec.switch_locked) === 1 ? 'text-cyan-400' : 'text-amber-400'}">${Number(rec.switch_locked) === 1 ? 'LOCKED' : 'UNLOCKED'}</span></div>
+                <div class="text-slate-400 pt-1 border-t border-slate-800/80">NOTE: <span class="text-slate-200">${rec.hazard_note || 'None'}</span></div>
+            `;
+        }
+
+        async function initSqliteEngine(arrayBuffer = null) {
+            const SQL = await initSqlJs({
+                locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}`
+            });
+            let restored = false;
+            if (arrayBuffer) {
+                sqlDb = new SQL.Database(new Uint8Array(arrayBuffer));
+            } else {
+                const b64 = localStorage.getItem(STORAGE_KEY_DB_B64);
+                if (b64) {
+                    try {
+                        sqlDb = new SQL.Database(base64ToUint8(b64));
+                        restored = true;
+                    } catch (_) {
+                        sqlDb = new SQL.Database();
+                    }
+                } else {
+                    sqlDb = new SQL.Database();
+                }
+            }
+            ensureSchemaAndSeed(sqlDb, false);
+            persistSnapshotToLocalStorage(true);
+            const st = document.getElementById('dash-db-status');
+            st.textContent = restored ? 'Restored (localStorage)' : 'Active (SQLite + localStorage)';
+            st.className = 'text-emerald-400 font-bold';
+        }
+
+        function handleDbFileUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                localStorage.removeItem(STORAGE_KEY_SIM_META);
+                await initSqliteEngine(e.target.result);
+                NetworkSim.initTrains();
+                NetworkSim.tickCount = 0;
+                document.getElementById('global-tick-count').textContent = '0';
+                persistSnapshotToLocalStorage(true);
+                selectBlock(selectedBlockId);
+                NetworkSim.renderFleetUI();
+                renderNetworkCanvas();
+                fetchLiveDatabaseTables();
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function exportDbFile() {
+            if (!sqlDb) return;
+            const blob = new Blob([sqlDb.export()], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'mr_accc_network.db';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        class Train {
+            constructor(id, name, routeId, speed, direction = 1, routeIndex = 0) {
+                this.id = id;
+                this.name = name;
+                this.routeId = ROUTES.has(routeId) ? routeId : 'PAOLI-MAIN-EB';
+                this.direction = direction === -1 ? -1 : 1;
+                const blocks = this.getRouteBlocks();
+                this.routeIndex = Math.max(0, Math.min(blocks.length - 1, routeIndex));
+                this.currentSegment = blocks[this.routeIndex];
+                this.progress = this.direction === 1 ? 0.15 : 0.85;
+                this.desiredSpeed = speed;
+                this.targetSpeed = speed;
+                this.speed = speed;
+                this.status = 'MOVING';
+                this.signalAspect = 'CLEAR';
+                this.delaySeconds = 0;
+                this.dwellTicks = 0;
+                this.stationStopTicks = 0;
+                this.lastStationBlock = '';
+                this.completedTrips = 0;
+                this.autoMode = true;
+            }
+
+            getRouteBlocks() {
+                return (ROUTES.get(this.routeId) || ROUTES.get('PAOLI-MAIN-EB')).blocks;
+            }
+
+            getNextRouteIndex(step = 1) {
+                const blocks = this.getRouteBlocks();
+                const cand = this.routeIndex + (this.direction * step);
+                if (cand < 0 || cand >= blocks.length) return null;
+                return cand;
+            }
+
+            assignRoute(newRouteId, keepAuto = true) {
+                if (!ROUTES.has(newRouteId)) return;
+                this.routeId = newRouteId;
+                const blocks = this.getRouteBlocks();
+                const matchIdx = blocks.indexOf(this.currentSegment);
+                if (matchIdx >= 0) {
+                    this.routeIndex = matchIdx;
+                } else {
+                    this.routeIndex = 0;
+                    this.direction = 1;
+                    this.currentSegment = blocks[0];
+                    this.progress = 0.08;
+                }
+                if (this.routeIndex === 0 && this.direction < 0) {
+                    this.direction = 1;
+                    this.progress = 0.08;
+                }
+                if (this.routeIndex === blocks.length - 1 && this.direction > 0) {
+                    this.direction = -1;
+                    this.progress = 0.92;
+                }
+                this.dwellTicks = 0;
+                this.stationStopTicks = 0;
+                this.lastStationBlock = '';
+                if (!keepAuto) this.autoMode = false;
+                syncAllOccupanciesToSql();
+                persistSnapshotToLocalStorage(true);
+                NetworkSim.renderFleetUI();
+                renderNetworkCanvas();
+                fetchLiveDatabaseTables();
+            }
+
+            accelerate(amount) {
+                this.autoMode = false;
+                const maxSpd = (ROUTES.get(this.routeId) || ROUTES.get('PAOLI-MAIN-EB')).maxSpeed;
+                this.desiredSpeed = Math.min(maxSpd, this.desiredSpeed + amount);
+                this.targetSpeed = this.desiredSpeed;
+                NetworkSim.renderFleetUI();
+                persistSnapshotToLocalStorage(true);
+            }
+
+            applyBrake(amount) {
+                this.autoMode = false;
+                this.desiredSpeed = Math.max(0, this.desiredSpeed - amount);
+                this.targetSpeed = this.desiredSpeed;
+                NetworkSim.renderFleetUI();
+                persistSnapshotToLocalStorage(true);
+            }
+
+            getXY() {
+                const b = BLOCK_MAP.get(this.currentSegment) || BLOCK_DEFS[0];
+                const t = Math.max(0, Math.min(1, this.progress));
+                return {
+                    x: b.pts[0].x + (b.pts[1].x - b.pts[0].x) * t,
+                    y: b.pts[0].y + (b.pts[1].y - b.pts[0].y) * t
+                };
+            }
+        }
+
+        function isBlockRestrictiveForTrain(segId, trainIdx, train, allTrains) {
+            if (!segId) return false;
+            const def = BLOCK_MAP.get(segId);
+            const rec = getSegmentRecord(segId);
+            if (Number(rec.bad_order) === 1 || Number(rec.switch_locked) === 0) return true;
+            const occupiedByOther = allTrains.some((other, oIdx) => oIdx !== trainIdx && other.currentSegment === segId);
+            if (occupiedByOther) return true;
+            if (def && def.singleTrack) {
+                const opposing = allTrains.some((other, oIdx) => {
+                    if (oIdx === trainIdx) return false;
+                    const oBlocks = other.getRouteBlocks();
+                    const oNextIdx = other.getNextRouteIndex(1);
+                    const oNextSeg = oNextIdx !== null ? oBlocks[oNextIdx] : null;
+                    return other.direction !== train.direction && (other.currentSegment === segId || oNextSeg === segId);
+                });
+                if (opposing) return true;
+            }
+            return false;
+        }
+
+        function evaluateRuleAuthority(train, idx, allTrains) {
+            const blocks = train.getRouteBlocks();
+            const next1Idx = train.getNextRouteIndex(1);
+
+            const atEndForward = train.direction > 0 && train.routeIndex === blocks.length - 1 && train.progress >= 0.85;
+            const atEndReverse = train.direction < 0 && train.routeIndex === 0 && train.progress <= 0.15;
+
+            if (next1Idx === null || atEndForward || atEndReverse) {
+                return { atTerminal: true, aspect: 'STOP', mustStop: true, speedCap: 0, reason: 'TERMINAL_TURNBACK' };
+            }
+
+            const seg1 = blocks[next1Idx];
+            const rec1 = getSegmentRecord(seg1);
+            const next2Idx = train.getNextRouteIndex(2);
+            const seg2 = next2Idx !== null ? blocks[next2Idx] : null;
+            const next3Idx = train.getNextRouteIndex(3);
+            const seg3 = next3Idx !== null ? blocks[next3Idx] : null;
+
+            if (isBlockRestrictiveForTrain(seg1, idx, train, allTrains)) {
+                const def1 = BLOCK_MAP.get(seg1);
+                const isSingleHold = def1 && def1.singleTrack && allTrains.some((o, oi) => oi !== idx && o.direction !== train.direction && o.currentSegment === seg1);
+                return {
+                    atTerminal: false,
+                    aspect: 'STOP',
+                    mustStop: true,
+                    speedCap: 0,
+                    reason: isSingleHold ? 'SINGLE_LINE_HOLD' : 'STOP_ASPECT'
+                };
+            }
+
+            if (Number(rec1.maintenance_mode) === 1 || (seg2 && isBlockRestrictiveForTrain(seg2, idx, train, allTrains))) {
+                return {
+                    atTerminal: false,
+                    aspect: 'APPROACH',
+                    mustStop: false,
+                    speedCap: 30,
+                    reason: Number(rec1.maintenance_mode) === 1 ? 'MAINTENANCE_APPROACH' : 'APPROACH_ASPECT'
+                };
+            }
+
+            if (seg3 && isBlockRestrictiveForTrain(seg3, idx, train, allTrains)) {
+                return {
+                    atTerminal: false,
+                    aspect: 'APPROACH_MEDIUM',
+                    mustStop: false,
+                    speedCap: 48,
+                    reason: 'APPROACH_MEDIUM_ASPECT'
+                };
+            }
+
+            return {
+                atTerminal: false,
+                aspect: 'CLEAR',
+                mustStop: false,
+                speedCap: train.desiredSpeed,
+                reason: 'CLEAR'
+            };
+        }
+
+        const NetworkSim = {
+            isRunning: false,
+            tickCount: 0,
+            timer: null,
+            trains: [],
+
+            initTrains() {
+                this.trains = [
+                    new Train('T-501', 'Paoli Exp 501', 'PAOLI-MAIN-EB', 65, 1, 1),
+                    new Train('T-502', 'Main Local 502', 'PAOLI-MAIN-WB', 55, 1, 1),
+                    new Train('T-701', 'Doylestown 701', 'NORTH-DOYLESTOWN', 55, 1, 1),
+                    new Train('T-801', 'Trenton Exp 801', 'EAST-TRENTON', 65, 1, 1),
+                    new Train('T-301', 'Media/Elwyn 301', 'SOUTH-MEDIA-ELWYN', 50, 1, 3),
+                    new Train('T-901', 'Airport Exp 901', 'SOUTH-AIRPORT', 55, 1, 1)
+                ];
+                this.trains[0].progress = 0.25;
+                this.trains[1].progress = 0.30;
+                this.trains[2].progress = 0.25;
+                this.trains[3].progress = 0.20;
+                this.trains[4].progress = 0.35;
+                this.trains[5].progress = 0.20;
+            },
+
+            start() {
+                if (this.isRunning) return;
+                this.isRunning = true;
+                document.getElementById('sim-status-text').textContent = 'SYSTEM RUNNING';
+                this.timer = setInterval(() => this.tick(), 50);
+            },
+
+            pause() {
+                this.isRunning = false;
+                clearInterval(this.timer);
+                document.getElementById('sim-status-text').textContent = 'SYSTEM PAUSED';
+                persistSnapshotToLocalStorage(true);
+            },
+
+            step() {
+                this.tick();
+                persistSnapshotToLocalStorage(true);
+            },
+
+            tick() {
+                this.tickCount++;
+                document.getElementById('global-tick-count').textContent = this.tickCount;
+
+                this.trains.forEach((train, idx) => {
+                    const blocks = train.getRouteBlocks();
+                    train.currentSegment = blocks[train.routeIndex] || train.currentSegment;
+                    const curBlockDef = BLOCK_MAP.get(train.currentSegment);
+
+                    if (curBlockDef && curBlockDef.isStation && train.lastStationBlock !== train.currentSegment && train.progress >= 0.35 && train.progress <= 0.65) {
+                        train.lastStationBlock = train.currentSegment;
+                        train.stationStopTicks = 60; // 3-second scheduled station dwell at 50ms/tick
+                    }
+
+                    if (train.stationStopTicks > 0) {
+                        train.stationStopTicks--;
+                        train.targetSpeed = 0;
+                        train.speed = Math.max(0, train.speed - 5);
+                        train.status = 'STATION_DWELL';
+                        return;
+                    }
+
+                    const auth = evaluateRuleAuthority(train, idx, this.trains);
+                    train.signalAspect = auth.aspect;
+
+                    if (auth.atTerminal) {
+                        train.targetSpeed = 0;
+                        train.speed = Math.max(0, train.speed - 4);
+                        train.status = 'TERMINAL_TURNBACK';
+                        if (train.speed === 0) {
+                            train.dwellTicks++;
+                            if (train.dwellTicks >= 10) {
+                                train.direction *= -1;
+                                train.dwellTicks = 0;
+                                train.lastStationBlock = train.currentSegment;
+                                train.completedTrips++;
+                                if (train.autoMode) {
+                                    // Branch changes happen ONLY at the shared 30th Street
+                                    // terminal/hub, never at Trenton/Fox Chase or Doylestown/
+                                    // Warminster. The train physically returns to the hub first.
+                                    if (train.currentSegment === 'STN-30TH' && train.id === 'T-801') {
+                                        train.routeId = train.routeId === 'EAST-TRENTON' ? 'EAST-FOXCHASE' : 'EAST-TRENTON';
+                                        train.routeIndex = 0;
+                                        train.currentSegment = 'STN-30TH';
+                                        train.progress = 0.08;
+                                    } else if (train.currentSegment === 'STN-30TH' && train.id === 'T-701') {
+                                        train.routeId = train.routeId === 'NORTH-DOYLESTOWN' ? 'NORTH-WARMINSTER' : 'NORTH-DOYLESTOWN';
+                                        train.routeIndex = 0;
+                                        train.currentSegment = 'STN-30TH';
+                                        train.progress = 0.08;
+                                    }
+                                    train.desiredSpeed = 55 + ((this.tickCount + idx * 7) % 15);
+                                }
+                                train.status = 'MOVING';
+                            }
+                        }
+                        return;
+                    }
+
+                    const maxSpd = (ROUTES.get(train.routeId) || ROUTES.get('PAOLI-MAIN-EB')).maxSpeed;
+                    const cappedDesired = Math.min(train.desiredSpeed, maxSpd);
+                    train.targetSpeed = auth.mustStop ? 0 : Math.min(cappedDesired, auth.speedCap);
+
+                    if (train.speed < train.targetSpeed) train.speed = Math.min(train.targetSpeed, train.speed + 2);
+                    if (train.speed > train.targetSpeed) train.speed = Math.max(train.targetSpeed, train.speed - 3);
+
+                    if (train.speed === 0 && auth.mustStop) {
+                        train.status = auth.reason === 'SINGLE_LINE_HOLD' ? 'SINGLE_LINE_HOLD' : 'WAITING';
+                    } else if (train.speed === 0) {
+                        train.status = 'STOPPED';
+                    } else if (auth.aspect === 'APPROACH') {
+                        train.status = 'APPROACH';
+                    } else if (auth.aspect === 'APPROACH_MEDIUM') {
+                        train.status = 'APPROACH_MED';
+                    } else if (train.speed > train.targetSpeed) {
+                        train.status = 'BRAKING';
+                    } else if (train.speed < train.targetSpeed) {
+                        train.status = 'ACCELERATING';
+                    } else {
+                        train.status = 'MOVING';
+                    }
+
+                    if ((auth.mustStop || auth.aspect === 'APPROACH') && train.speed < cappedDesired && (this.tickCount % 4 === 0)) {
+                        train.delaySeconds += 1;
+                    }
+
+                    if (train.speed > 0) {
+                        const blockScale = 35000; // normalized block traversal: realistic multi-second running time
+                        const delta = (train.speed / blockScale) * train.direction;
+                        train.progress += delta;
+
+                        if (train.direction > 0 && train.progress >= 1) {
+                            if (train.routeIndex < blocks.length - 1) {
+                                train.routeIndex++;
+                                train.currentSegment = blocks[train.routeIndex];
+                                train.progress = 0.04;
+                            } else {
+                                train.progress = 1;
+                            }
+                        } else if (train.direction < 0 && train.progress <= 0) {
+                            if (train.routeIndex > 0) {
+                                train.routeIndex--;
+                                train.currentSegment = blocks[train.routeIndex];
+                                train.progress = 0.96;
+                            } else {
+                                train.progress = 0;
+                            }
+                        }
+                    }
+                });
+
+                const totalDelay = this.trains.reduce((s, t) => s + (t.delaySeconds || 0), 0);
+                document.getElementById('total-delay-readout').textContent = `${totalDelay}s`;
+
+                if (sqlDb) {
+                    for (const t of this.trains) {
+                        queryLocalDb(
+                            `UPDATE trains SET route_id = '${t.routeId}', direction = ${t.direction}, speed = ${t.speed}, target_speed = ${t.targetSpeed}, current_segment = '${t.currentSegment}', status = '${t.status}', delay_seconds = ${t.delaySeconds} WHERE train_id = '${t.id}';`,
+                            [],
+                            { persist: false }
+                        );
+                    }
+                    syncAllOccupanciesToSql(sqlDb);
+                    persistSnapshotToLocalStorage(false);
+                }
+
+                this.renderFleetUI();
+                renderBlockInspector();
+                renderNetworkCanvas();
+                fetchLiveDatabaseTables();
+            },
+
+            reset() {
+                this.pause();
+                this.tickCount = 0;
+                extraTrainCounter = 1;
+                document.getElementById('global-tick-count').textContent = '0';
+                document.getElementById('total-delay-readout').textContent = '0s';
+                this.initTrains();
+                if (sqlDb) {
+                    for (const b of BLOCK_DEFS) {
+                        queryLocalDb(
+                            `UPDATE track_segments SET is_occupied = 0, switch_locked = 1, maintenance_mode = 0, bad_order = 0, hazard_note = '', authorized_status = 'CLEAR' WHERE segment_id = '${b.id}';`,
+                            [],
+                            { persist: false }
+                        );
+                    }
+                    seedTrainsInSql(sqlDb);
+                    syncAllOccupanciesToSql(sqlDb);
+                }
+                localStorage.removeItem(STORAGE_KEY_DB_B64);
+                localStorage.removeItem(STORAGE_KEY_SIM_META);
+                persistSnapshotToLocalStorage(true);
+                selectBlock('ME-B2');
+                this.renderFleetUI();
+                renderNetworkCanvas();
+                fetchLiveDatabaseTables();
+            },
+
+            renderFleetUI() {
+                const container = document.getElementById('train-fleet-container');
+                if (!container) return;
+                container.innerHTML = this.trains.map(t => {
+                    const routeOpts = Array.from(ROUTES.values()).map(r =>
+                        `<option value="${r.id}" ${t.routeId === r.id ? 'selected' : ''}>${r.label}</option>`
+                    ).join('');
+                    const curDef = BLOCK_MAP.get(t.currentSegment);
+                    return `
+                    <div class="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-2.5">
+                        <div class="flex justify-between items-center text-xs font-mono">
+                            <span class="text-cyan-400 font-bold">${t.id} (${t.name})</span>
+                            <span class="px-2 py-0.5 ${
+                                t.status.includes('HOLD') || t.status.includes('WAITING') || t.status.includes('APPROACH') || t.status.includes('TURNBACK') || t.status.includes('DWELL') ? 'bg-amber-500/20 text-amber-300' :
+                                t.status.includes('STOPPED') || t.status.includes('BRAKING') ? 'bg-rose-500/20 text-rose-300' :
+                                'bg-emerald-500/20 text-emerald-300'
+                            } rounded">${t.status}</span>
+                        </div>
+                        <div class="text-xs text-slate-300 space-y-1 font-mono">
+                            <div>Speed: <span class="text-amber-400">${t.speed} km/h</span> (Target: ${t.targetSpeed}) • Signal: <span class="text-cyan-300">${t.signalAspect || 'CLEAR'}</span></div>
+                            <div>Block: <span class="text-emerald-300">${t.currentSegment}</span> (${curDef && curDef.isStation ? 'STATION' : 'LINE'}) • <span class="text-amber-300">+${t.delaySeconds || 0}s</span></div>
+                        </div>
+                        <select aria-label="Route for ${t.id}" onchange="assignTrainRoute('${t.id}', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs font-mono text-slate-200">
+                            ${routeOpts}
+                        </select>
+                        <div class="flex gap-2 pt-1">
+                            <button onclick="dispatchTrainAction('${t.id}', 'acc')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded text-slate-200">+15 km/h</button>
+                            <button onclick="dispatchTrainAction('${t.id}', 'brk')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-xs rounded text-slate-200">-20 km/h</button>
+                        </div>
+                    </div>`;
+                }).join('');
+                document.getElementById('dash-active-trains').textContent = this.trains.length;
+            }
+        };
+
+        function assignTrainRoute(trainId, newRouteId) {
+            const tr = NetworkSim.trains.find(t => t.id === trainId);
+            if (tr) tr.assignRoute(newRouteId, false);
+        }
+
+        function dispatchTrainAction(trainId, action) {
+            const tr = NetworkSim.trains.find(t => t.id === trainId);
+            if (!tr) return;
+            if (action === 'acc') tr.accelerate(15);
+            if (action === 'brk') tr.applyBrake(20);
+        }
+
+        function spawnAdditionalTrain() {
+            const sel = document.getElementById('new-train-route');
+            const routeId = sel ? sel.value : 'PAOLI-MAIN-EB';
+            const blocks = (ROUTES.get(routeId) || ROUTES.get('PAOLI-MAIN-EB')).blocks;
+            const occupiedSet = new Set(NetworkSim.trains.map(t => t.currentSegment));
+            const freeIdx = blocks.findIndex(b => !occupiedSet.has(b));
+            if (freeIdx === -1) {
+                const statusEl = document.getElementById('sim-status-text');
+                if (statusEl) statusEl.textContent = 'NO FREE BLOCK ON ROUTE';
+                return;
+            }
+            const id = `T-${950 + extraTrainCounter}`;
+            const tr = new Train(id, `Extra ${id}`, routeId, 55, 1, freeIdx);
+            tr.progress = 0.12;
+            extraTrainCounter++;
+            NetworkSim.trains.push(tr);
+            if (sqlDb) {
+                queryLocalDb(
+                    "INSERT INTO trains (train_id, name, route_id, direction, speed, target_speed, current_segment, status, delay_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                    [tr.id, tr.name, tr.routeId, tr.direction, tr.speed, tr.targetSpeed, tr.currentSegment, tr.status, 0]
+                );
+                syncAllOccupanciesToSql(sqlDb);
+            }
+            persistSnapshotToLocalStorage(true);
+            NetworkSim.renderFleetUI();
+            renderNetworkCanvas();
+            fetchLiveDatabaseTables();
+        }
+
+        function distancePointToSegment(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            const projX = x1 + t * dx;
+            const projY = y1 + t * dy;
+            return Math.hypot(px - projX, py - projY);
+        }
+
+        function findHitTargetAt(x, y) {
+            let bestTrain = null;
+            let bestTrainDist = 24;
+            for (const target of canvasHitTargets) {
+                if (target.kind !== 'train') continue;
+                const d = Math.hypot(x - target.x, y - target.y);
+                if (d < bestTrainDist) {
+                    bestTrainDist = d;
+                    bestTrain = target;
+                }
+            }
+            if (bestTrain) return bestTrain;
+
+            let bestBlock = null;
+            let bestBlockScore = Infinity;
+            for (const target of canvasHitTargets) {
+                if (target.kind !== 'block') continue;
+                const segDist = distancePointToSegment(x, y, target.x1, target.y1, target.x2, target.y2);
+                const inLabelBox = x >= target.box.x && x <= target.box.x + target.box.w && y >= target.box.y && y <= target.box.y + target.box.h;
+                const hitRadius = target.isStation ? 18 : 14;
+                if (segDist <= hitRadius || inLabelBox) {
+                    const effectiveDist = inLabelBox ? Math.min(segDist, 4) : segDist;
+                    const score = effectiveDist - (target.isStation && inLabelBox ? 2 : 0);
+                    if (score < bestBlockScore) {
+                        bestBlockScore = score;
+                        bestBlock = target;
+                    }
+                }
+            }
+            return bestBlock;
+        }
+
+        function handleCanvasHover(event) {
+            const canvas = document.getElementById('networkCanvas');
+            const tip = document.getElementById('map-hover-tooltip');
+            if (!canvas || !tip || canvasHitTargets.length === 0) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            const closest = findHitTargetAt(x, y);
+            hoverTarget = closest;
+
+            if (!closest) {
+                tip.classList.add('hidden');
+                renderNetworkCanvas();
+                return;
+            }
+
+            tip.classList.remove('hidden');
+            const leftPos = Math.min(rect.width - 310, Math.max(12, x + 16));
+            const topPos = Math.min(rect.height - 95, Math.max(12, y - 16));
+            tip.style.left = `${leftPos}px`;
+            tip.style.top = `${topPos}px`;
+
+            document.getElementById('tooltip-title').textContent = closest.title;
+            document.getElementById('tooltip-body').innerHTML = `<div>${closest.detail}</div><div class="text-slate-400">${closest.sub}</div>`;
+            renderNetworkCanvas();
+        }
+
+        function clearCanvasHover() {
+            hoverTarget = null;
+            const tip = document.getElementById('map-hover-tooltip');
+            if (tip) tip.classList.add('hidden');
+            renderNetworkCanvas();
+        }
+
+        function handleCanvasClick(event) {
+            const canvas = document.getElementById('networkCanvas');
+            if (!canvas || canvasHitTargets.length === 0) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            const hit = findHitTargetAt(x, y);
+            if (!hit) return;
+            if (hit.kind === 'block' && hit.blockId) {
+                selectBlock(hit.blockId);
+            } else if (hit.kind === 'train' && hit.train) {
+                selectBlock(hit.train.currentSegment);
+            }
+        }
+
+        function drawDualAspectSignal(ctx, x, y, aspectState) {
+            let leftColor = '#22c55e';
+            let rightColor = '#22c55e';
+            if (aspectState === 'STOP') {
+                leftColor = '#ef4444';
+                rightColor = '#ef4444';
+            } else if (aspectState === 'APPROACH') {
+                leftColor = '#facc15';
+                rightColor = '#ef4444';
+            } else if (aspectState === 'APPROACH_MEDIUM') {
+                leftColor = '#facc15';
+                rightColor = '#22c55e';
+            }
+
+            ctx.fillStyle = '#090d16';
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(x - 9, y - 5, 18, 10, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = leftColor;
+            ctx.beginPath();
+            ctx.arc(x - 4, y, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = rightColor;
+            ctx.beginPath();
+            ctx.arc(x + 4, y, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function computeSignalAspectForBlock(blockId) {
+            const rec = getSegmentRecord(blockId);
+            const occ = NetworkSim.trains.some(t => t.currentSegment === blockId);
+            if (Number(rec.bad_order) === 1 || Number(rec.switch_locked) === 0 || occ) return 'STOP';
+            if (Number(rec.maintenance_mode) === 1) return 'APPROACH';
+
+            for (const route of ROUTES.values()) {
+                const idx = route.blocks.indexOf(blockId);
+                if (idx >= 0) {
+                    const next1 = route.blocks[idx + 1];
+                    const next2 = route.blocks[idx + 2];
+                    if (next1 && (NetworkSim.trains.some(t => t.currentSegment === next1) || Number(getSegmentRecord(next1).bad_order) === 1)) {
+                        return 'APPROACH';
+                    }
+                    if (next2 && (NetworkSim.trains.some(t => t.currentSegment === next2) || Number(getSegmentRecord(next2).bad_order) === 1)) {
+                        return 'APPROACH_MEDIUM';
+                    }
+                }
+            }
+            return 'CLEAR';
+        }
+
+        function renderNetworkCanvas() {
+            const canvas = document.getElementById('networkCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.parentElement.clientWidth;
+            const h = canvas.parentElement.clientHeight;
+            canvas.width = Math.max(1, Math.floor(w * dpr));
+            canvas.height = Math.max(1, Math.floor(h * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+
+            canvasHitTargets = [];
+            let badOrMaint = 0;
+
+            const crossovers = [
+                { x1: 0.24 * w, y1: 0.41 * h, x2: 0.24 * w, y2: 0.46 * h },
+                { x1: 0.43 * w, y1: 0.50 * h, x2: 0.43 * w, y2: 0.55 * h }
+            ];
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2.5;
+            for (const c of crossovers) {
+                ctx.beginPath();
+                ctx.moveTo(c.x1, c.y1);
+                ctx.lineTo(c.x2, c.y2);
+                ctx.stroke();
+            }
+
+            for (const b of BLOCK_DEFS) {
+                const rec = getSegmentRecord(b.id);
+                const occ = NetworkSim.trains.some(t => t.currentSegment === b.id);
+                const isBad = Number(rec.bad_order) === 1;
+                const isMaint = Number(rec.maintenance_mode) === 1;
+                if (isBad || isMaint) badOrMaint++;
+
+                const x1 = b.pts[0].x * w;
+                const y1 = b.pts[0].y * h;
+                const x2 = b.pts[1].x * w;
+                const y2 = b.pts[1].y * h;
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+
+                const isHovered = hoverTarget && hoverTarget.kind === 'block' && hoverTarget.blockId === b.id;
+                const isSelected = b.id === selectedBlockId;
+
+                let stroke = b.track === 'MAIN-T1' ? '#38bdf8' : (b.track === 'MAIN-T2' ? '#60a5fa' : '#94a3b8');
+                if (b.isStation) stroke = '#22d3ee';
+                if (isBad) stroke = '#ef4444';
+                else if (isMaint) stroke = '#f59e0b';
+                else if (occ) stroke = '#c084fc';
+
+                if (b.isStation) {
+                    const boxW = Math.max(76, Math.abs(x2 - x1) + 18);
+                    const boxH = 26;
+                    const boxX = mx - boxW / 2;
+                    const boxY = my - boxH / 2;
+
+                    ctx.fillStyle = isBad ? 'rgba(127, 29, 29, 0.85)' : (isMaint ? 'rgba(120, 53, 15, 0.85)' : (occ ? 'rgba(88, 28, 135, 0.78)' : 'rgba(15, 23, 42, 0.92)'));
+                    ctx.beginPath();
+                    ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+                    ctx.fill();
+
+                    ctx.strokeStyle = isHovered ? '#facc15' : (isSelected ? '#ffffff' : stroke);
+                    ctx.lineWidth = (isSelected || isHovered) ? 2.6 : 1.8;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = 'bold 10px JetBrains Mono';
+                    ctx.fillText(b.id, boxX + 6, boxY + 11);
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '9px JetBrains Mono';
+                    ctx.fillText(b.name.replace(' Station Block', ''), boxX + 6, boxY + 21);
+
+                    canvasHitTargets.push({
+                        kind: 'block',
+                        blockId: b.id,
+                        isStation: true,
+                        x1, y1, x2, y2,
+                        box: { x: boxX - 4, y: boxY - 4, w: boxW + 8, h: boxH + 8 },
+                        title: `${b.id} — ${b.name}`,
+                        detail: `Station Block • State: ${computeSegmentCondition(rec, occ)} • Switch: ${Number(rec.switch_locked) === 1 ? 'LOCKED' : 'OPEN'}`,
+                        sub: rec.hazard_note ? `Note: ${rec.hazard_note}` : 'Click to control station block interlocking'
+                    });
+                } else {
+                    ctx.strokeStyle = isHovered ? '#fef08a' : stroke;
+                    ctx.lineWidth = (isSelected || isHovered || isBad || isMaint) ? 6 : 4;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+
+                    const angle = Math.atan2(y2 - y1, x2 - x1);
+                    const perpX = -Math.sin(angle) * 6;
+                    const perpY = Math.cos(angle) * 6;
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(x1 - perpX, y1 - perpY);
+                    ctx.lineTo(x1 + perpX, y1 + perpY);
+                    ctx.moveTo(x2 - perpX, y2 - perpY);
+                    ctx.lineTo(x2 + perpX, y2 + perpY);
+                    ctx.stroke();
+
+                    if (isSelected || isHovered) {
+                        ctx.save();
+                        ctx.translate(mx, my);
+                        ctx.rotate(angle);
+                        const segLen = Math.hypot(x2 - x1, y2 - y1);
+                        ctx.strokeStyle = isHovered ? '#facc15' : '#38bdf8';
+                        ctx.lineWidth = 1.8;
+                        ctx.strokeRect(-segLen / 2 + 2, -10, segLen - 4, 20);
+                        ctx.restore();
+                    }
+
+                    const labelBox = { x: mx - 36, y: my - 22, w: 72, h: 16 };
+                    ctx.fillStyle = isHovered ? '#fef08a' : (isSelected ? '#ffffff' : '#93c5fd');
+                    ctx.font = 'bold 10.5px JetBrains Mono';
+                    ctx.fillText(b.id, mx - 30, my - 10);
+
+                    canvasHitTargets.push({
+                        kind: 'block',
+                        blockId: b.id,
+                        isStation: false,
+                        x1, y1, x2, y2,
+                        box: labelBox,
+                        title: `Line Block ${b.id} — ${b.name}`,
+                        detail: `Corridor: ${b.track} • State: ${computeSegmentCondition(rec, occ)}`,
+                        sub: rec.hazard_note ? `Note: ${rec.hazard_note}` : 'Click anywhere along segment to select'
+                    });
+                }
+
+                const blockAspect = computeSignalAspectForBlock(b.id);
+                drawDualAspectSignal(ctx, x2, y2 - 14, blockAspect);
+            }
+
+            NetworkSim.trains.forEach((tr, idx) => {
+                const pos = tr.getXY();
+                const tx = pos.x * w;
+                const ty = pos.y * h;
+                const isTrainHovered = hoverTarget && hoverTarget.kind === 'train' && hoverTarget.train && hoverTarget.train.id === tr.id;
+                const colors = ['#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#a855f7', '#fb923c'];
+
+                ctx.fillStyle = colors[idx % colors.length];
+                ctx.beginPath();
+                ctx.roundRect(tx - 24, ty - 10, 48, 20, 5);
+                ctx.fill();
+                ctx.strokeStyle = isTrainHovered ? '#facc15' : '#ffffff';
+                ctx.lineWidth = isTrainHovered ? 2.5 : 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#090d16';
+                ctx.font = 'bold 10px JetBrains Mono';
+                ctx.fillText(tr.id, tx - 19, ty + 3.5);
+
+                canvasHitTargets.push({
+                    kind: 'train',
+                    train: tr,
+                    x: tx,
+                    y: ty,
+                    title: `${tr.id} — ${tr.name} (${tr.direction > 0 ? 'OUT →' : 'IN ←'})`,
+                    detail: `${tr.speed} km/h • ${tr.status} • Aspect: ${tr.signalAspect || 'CLEAR'}`,
+                    sub: `Block: ${tr.currentSegment} • Route: ${tr.routeId} • Trips: ${tr.completedTrips}`
+                });
+            });
+
+            const hazEl = document.getElementById('active-hazard-summary');
+            if (hazEl) {
+                hazEl.textContent = badOrMaint > 0 ? `${badOrMaint} Bad / Maintenance Block(s) Active` : '0 Bad / Maintenance Blocks Active';
+                hazEl.className = badOrMaint > 0 ? 'text-xs font-mono text-amber-400 font-semibold' : 'text-xs font-mono text-emerald-400';
+            }
+
+            const strip = document.getElementById('block-strip');
+            if (strip) {
+                const sample = BLOCK_DEFS.filter(b => b.isStation || b.id === 'ME-B2').slice(0, 8);
+                strip.innerHTML = sample.map(b => {
+                    const rec = getSegmentRecord(b.id);
+                    const occ = NetworkSim.trains.some(t => t.currentSegment === b.id);
+                    const cond = computeSegmentCondition(rec, occ);
+                    const col = cond === 'BAD_BLOCK' ? 'text-rose-400' : (cond === 'MAINTENANCE' ? 'text-amber-400' : (occ ? 'text-purple-300' : 'text-emerald-400'));
+                    return `
+                        <button onclick="selectBlock('${b.id}')" class="text-left p-2 bg-slate-950 rounded-lg border ${b.id === selectedBlockId ? 'border-cyan-400' : 'border-slate-800'} hover:border-cyan-500/60">
+                            <div class="text-[11px] font-mono text-slate-200 font-bold truncate">${b.id}</div>
+                            <div class="text-[11px] font-mono ${col} truncate">${cond}</div>
+                        </button>
+                    `;
+                }).join('');
+            }
+        }
+
+        function fetchLiveDatabaseTables() {
+            if (!sqlDb) return;
+            try {
+                const trains = queryLocalDb('SELECT * FROM trains;');
+                document.getElementById('sql-trains-tbody').innerHTML = trains.map(r => {
+                    const liveTr = NetworkSim.trains.find(t => t.id === r.train_id);
+                    const asp = liveTr ? (liveTr.signalAspect || 'CLEAR') : 'CLEAR';
+                    return `
+                    <tr class="hover:bg-slate-950/50">
+                        <td class="p-2 text-cyan-400">${r.train_id}</td>
+                        <td class="p-2">${r.route_id} (${Number(r.direction) === -1 ? 'IN' : 'OUT'})</td>
+                        <td class="p-2">${r.speed} km/h</td>
+                        <td class="p-2">${r.current_segment} [${asp}]</td>
+                        <td class="p-2 text-amber-300">+${r.delay_seconds || 0}s</td>
+                        <td class="p-2 ${String(r.status).includes('HOLD') || String(r.status).includes('WAITING') || String(r.status).includes('APPROACH') || String(r.status).includes('TURNBACK') || String(r.status).includes('DWELL') ? 'text-amber-400' : 'text-emerald-400'}">${r.status}</td>
+                    </tr>`;
+                }).join('');
+
+                const segs = queryLocalDb('SELECT * FROM track_segments ORDER BY segment_id;');
+                document.getElementById('sql-segments-tbody').innerHTML = segs.map(r => {
+                    const cond = computeSegmentCondition(r, Number(r.is_occupied) === 1);
+                    return `
+                    <tr class="hover:bg-slate-950/50">
+                        <td class="p-2 text-amber-400">${r.segment_id}</td>
+                        <td class="p-2">${r.is_occupied ? 'TRUE' : 'FALSE'}</td>
+                        <td class="p-2">${r.switch_locked ? 'LOCKED' : 'OPEN'}</td>
+                        <td class="p-2">${r.maintenance_mode ? 'MAINT' : 'OFF'}</td>
+                        <td class="p-2 ${cond === 'BAD_BLOCK' ? 'text-rose-400 font-bold' : (cond === 'MAINTENANCE' ? 'text-amber-400 font-bold' : 'text-emerald-400')}">${cond}</td>
+                    </tr>`;
+                }).join('');
+            } catch (err) {
+                console.error('SQLite table render failed:', err);
+            }
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-tab').forEach(el => {
+                el.classList.remove('text-cyan-400', 'bg-slate-800', 'border', 'border-slate-700');
+                el.classList.add('text-slate-400');
+            });
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            const active = document.getElementById(`tab-${tabId}`);
+            active.classList.add('text-cyan-400', 'bg-slate-800', 'border', 'border-slate-700');
+            active.classList.remove('text-slate-400');
+            if (tabId === 'dashboard') setTimeout(renderNetworkCanvas, 50);
+        }
+
+        function buildDeterministicHazardFallback(trains, segs) {
+            const alerts = [];
+            const recs = [];
+            const directives = [];
+
+            for (const s of segs) {
+                if (Number(s.bad_order) === 1) {
+                    alerts.push(`${s.segment_id} has STOP / BAD condition (${s.hazard_note || 'signal/track fault'}).`);
+                    recs.push(`Hold trains short of ${s.segment_id} and route via alternate track/branch where interlocked.`);
+                    const affected = trains.find(t => {
+                        const rBlocks = (ROUTES.get(t.route_id) || ROUTES.get('PAOLI-MAIN-EB')).blocks;
+                        return rBlocks.includes(s.segment_id);
+                    });
+                    if (affected) {
+                        const altRoute = affected.route_id === 'NORTH-DOYLESTOWN' ? 'NORTH-WARMINSTER' :
+                            (affected.route_id === 'EAST-TRENTON' ? 'EAST-FOXCHASE' : 'PAOLI-MAIN-EB');
+                        directives.push({
+                            id: `DIR-${s.segment_id}-${affected.train_id}`,
+                            title: `Reroute ${affected.train_id} around ${s.segment_id}`,
+                            rationale: `${s.segment_id} is in BAD/STOP order; propose alternate corridor ${altRoute} subject to dispatcher verification.`,
+                            actionType: 'REROUTE_TRAIN',
+                            trainId: affected.train_id,
+                            targetRouteId: altRoute
+                        });
+                    }
+                } else if (Number(s.maintenance_mode) === 1) {
+                    alerts.push(`${s.segment_id} has MOW maintenance speed restriction.`);
+                    recs.push(`Enforce restricted speed approaching ${s.segment_id}.`);
+                    const occupant = trains.find(t => t.current_segment === s.segment_id);
+                    if (occupant) {
+                        directives.push({
+                            id: `DIR-SPD-${occupant.train_id}-${s.segment_id}`,
+                            title: `Cap ${occupant.train_id} speed to 30 km/h near ${s.segment_id}`,
+                            rationale: `Maintenance work zone active on ${s.segment_id}.`,
+                            actionType: 'CAP_TRAIN_SPEED',
+                            trainId: occupant.train_id,
+                            maxSpeed: 30
+                        });
+                    }
+                }
+            }
+
+            for (const t of trains) {
+                if (['WAITING', 'SINGLE_LINE_HOLD', 'CAUTION', 'BRAKING'].includes(t.status)) {
+                    alerts.push(`${t.train_id} is ${t.status} at ${t.current_segment} (+${t.delay_seconds || 0}s).`);
+                    recs.push(`Check single-line branch authority and interlocking spacing for ${t.train_id}.`);
+                }
+            }
+
+            const hasBad = segs.some(s => Number(s.bad_order) === 1);
+            const hasWarn = hasBad || segs.some(s => Number(s.maintenance_mode) === 1) || trains.some(t => ['WAITING', 'SINGLE_LINE_HOLD', 'CAUTION', 'BRAKING'].includes(t.status));
+            const hazardLevel = hasBad ? 'CRITICAL' : (hasWarn ? 'WARNING' : 'NOMINAL');
+
+            const summary = alerts.length > 0
+                ? `Evaluated ${trains.length} trains across ${segs.length} signaled blocks. ${alerts.join(' ')}`
+                : `Evaluated ${trains.length} trains across ${segs.length} signaled blocks. Double-track main line, station stops, and branch authorities are nominal.`;
+
+            return {
+                hazardLevel,
+                summary,
+                recommendations: recs.length > 0 ? [...new Set(recs)] : ['No active safety directives required.'],
+                directives
+            };
+        }
+
+        function renderAiDirectivesApprovalList() {
+            const listEl = document.getElementById('ai-directives-approval-list');
+            const counterEl = document.getElementById('ai-approval-audit-count');
+            if (!listEl) return;
+
+            const pendingCount = pendingAiDirectives.filter(d => d.state === 'PENDING').length;
+            aiAuditCounters.pending = pendingCount;
+            if (counterEl) {
+                counterEl.textContent = `${aiAuditCounters.pending} Pending • ${aiAuditCounters.approved} Approved • ${aiAuditCounters.rejected} Rejected`;
+            }
+
+            if (pendingAiDirectives.length === 0) {
+                listEl.innerHTML = '<div class="text-slate-400">No AI-proposed dispatch directives queued. Run a Corridor Safety Scan to inspect suggestions.</div>';
+                return;
+            }
+
+            listEl.innerHTML = pendingAiDirectives.map(d => {
+                const badgeClass = d.state === 'APPROVED'
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-600/40'
+                    : (d.state === 'REJECTED'
+                        ? 'bg-rose-500/20 text-rose-300 border-rose-600/40'
+                        : 'bg-amber-500/20 text-amber-300 border-amber-600/40');
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3.5 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="font-bold text-slate-100">${d.title}</div>
+                            <span class="px-2 py-0.5 rounded border text-[10px] ${badgeClass}">${d.state}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-relaxed">${d.rationale}</p>
+                        <div class="text-[10px] text-cyan-300">Action: ${d.actionType}${d.trainId ? ` • Train: ${d.trainId}` : ''}${d.targetRouteId ? ` → ${d.targetRouteId}` : ''}${typeof d.maxSpeed === 'number' ? ` • Cap: ${d.maxSpeed} km/h` : ''}</div>
+                        ${d.state === 'PENDING' ? `
+                            <div class="flex items-center gap-2 pt-1">
+                                <button onclick="approveAiDirective('${d.id}')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold">
+                                    <i class="fa-solid fa-check"></i> Approve & Dispatch
+                                </button>
+                                <button onclick="rejectAiDirective('${d.id}')" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 rounded text-[11px] font-semibold">
+                                    <i class="fa-solid fa-xmark"></i> Reject
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function approveAiDirective(directiveId) {
+            const d = pendingAiDirectives.find(item => item.id === directiveId);
+            if (!d || d.state !== 'PENDING') return;
+
+            if (d.actionType === 'REROUTE_TRAIN' && d.trainId && d.targetRouteId && ROUTES.has(d.targetRouteId)) {
+                const tr = NetworkSim.trains.find(t => t.id === d.trainId);
+                if (tr) tr.assignRoute(d.targetRouteId, false);
+            } else if (d.actionType === 'CAP_TRAIN_SPEED' && d.trainId && typeof d.maxSpeed === 'number') {
+                const tr = NetworkSim.trains.find(t => t.id === d.trainId);
+                if (tr) {
+                    tr.autoMode = false;
+                    tr.desiredSpeed = Math.min(tr.desiredSpeed, d.maxSpeed);
+                    tr.targetSpeed = tr.desiredSpeed;
+                }
+            } else if (d.actionType === 'CLEAR_BLOCK_FAULT' && d.segmentId && BLOCK_MAP.has(d.segmentId)) {
+                setBlockOperationalState(d.segmentId, 'NORMAL');
+            }
+
+            d.state = 'APPROVED';
+            aiAuditCounters.approved++;
+            persistSnapshotToLocalStorage(true);
+            NetworkSim.renderFleetUI();
+            renderNetworkCanvas();
+            fetchLiveDatabaseTables();
+            renderAiDirectivesApprovalList();
+        }
+
+        function rejectAiDirective(directiveId) {
+            const d = pendingAiDirectives.find(item => item.id === directiveId);
+            if (!d || d.state !== 'PENDING') return;
+            d.state = 'REJECTED';
+            aiAuditCounters.rejected++;
+            renderAiDirectivesApprovalList();
+        }
+
+        async function callGeminiHazardAdvisor(payloadSummary) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = "You are a rail corridor safety & delay advisor for MR-ACCC. Analyze live train and track segment telemetry and propose conservative, human-approved dispatch directives. Never command unsafe movements; respect single-track opposing blocks and BAD/STOP segments.";
+            const userQuery = `Evaluate this regional rail telemetry snapshot and return JSON matching the schema:\n${JSON.stringify(payloadSummary)}`;
+
+            const requestBody = {
+                contents: [{ role: 'user', parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            hazardLevel: { type: "STRING", enum: ["NOMINAL", "WARNING", "CRITICAL"] },
+                            summary: { type: "STRING" },
+                            recommendations: { type: "ARRAY", items: { type: "STRING" } },
+                            directives: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        id: { type: "STRING" },
+                                        title: { type: "STRING" },
+                                        rationale: { type: "STRING" },
+                                        actionType: { type: "STRING", enum: ["REROUTE_TRAIN", "CAP_TRAIN_SPEED", "CLEAR_BLOCK_FAULT"] },
+                                        trainId: { type: "STRING" },
+                                        targetRouteId: { type: "STRING" },
+                                        maxSpeed: { type: "NUMBER" },
+                                        segmentId: { type: "STRING" }
+                                    },
+                                    required: ["id", "title", "rationale", "actionType"]
+                                }
+                            }
+                        },
+                        required: ["hazardLevel", "summary", "recommendations", "directives"]
+                    }
+                }
+            };
+
+            const delays = [1000, 2000, 4000];
+            let lastErr = null;
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(requestBody)
+                    });
+                    if (!res.ok) {
+                        lastErr = new Error(`HTTP ${res.status}`);
+                        if (attempt < delays.length) {
+                            await new Promise(r => setTimeout(r, delays[attempt]));
+                            continue;
+                        }
+                        throw lastErr;
+                    }
+                    const jsonRes = await res.json();
+                    const rawText = jsonRes?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) throw new Error('Empty model response');
+                    return JSON.parse(rawText);
+                } catch (err) {
+                    lastErr = err;
+                    if (attempt < delays.length) {
+                        await new Promise(r => setTimeout(r, delays[attempt]));
+                    }
+                }
+            }
+            throw lastErr || new Error('Gemini request failed');
+        }
+
+        async function fetchAIHazardAnalysis() {
+            const indicator = document.getElementById('ai-indicator');
+            const levelEl = document.getElementById('ai-hazard-level');
+            const summaryEl = document.getElementById('ai-summary-text');
+            const listEl = document.getElementById('ai-recommendations-list');
+            if (!sqlDb) return;
+
+            summaryEl.textContent = 'Running Gemini 3 Flash corridor safety scan against live SQLite telemetry...';
+            const trains = queryLocalDb('SELECT * FROM trains;');
+            const segs = queryLocalDb('SELECT * FROM track_segments;');
+            const fallback = buildDeterministicHazardFallback(trains, segs);
+
+            let result = fallback;
+            let sourceLabel = 'Deterministic Telemetry Fallback';
+
+            try {
+                const compactSegs = segs.filter(s => Number(s.bad_order) === 1 || Number(s.maintenance_mode) === 1 || Number(s.is_occupied) === 1 || Number(s.switch_locked) === 0);
+                const aiPayload = await callGeminiHazardAdvisor({
+                    tick: NetworkSim.tickCount,
+                    availableRoutes: Array.from(ROUTES.keys()),
+                    trains,
+                    notableSegments: compactSegs
+                });
+                if (aiPayload && aiPayload.summary && Array.isArray(aiPayload.recommendations)) {
+                    result = {
+                        hazardLevel: ['NOMINAL', 'WARNING', 'CRITICAL'].includes(aiPayload.hazardLevel) ? aiPayload.hazardLevel : fallback.hazardLevel,
+                        summary: aiPayload.summary,
+                        recommendations: aiPayload.recommendations,
+                        directives: Array.isArray(aiPayload.directives) && aiPayload.directives.length > 0 ? aiPayload.directives : fallback.directives
+                    };
+                    sourceLabel = 'Gemini 3 Flash (Human-Approved)';
+                }
+            } catch (_) {
+                result = fallback;
+                sourceLabel = 'Deterministic Telemetry Fallback';
+            }
+
+            const lvl = result.hazardLevel;
+            levelEl.textContent = `${lvl} - ${sourceLabel}`;
+            summaryEl.textContent = result.summary;
+
+            indicator.className = lvl === 'CRITICAL'
+                ? 'w-3 h-3 rounded-full bg-rose-500 animate-ping'
+                : (lvl === 'WARNING' ? 'w-3 h-3 rounded-full bg-amber-500' : 'w-3 h-3 rounded-full bg-emerald-500');
+            levelEl.className = lvl === 'CRITICAL'
+                ? 'text-sm font-bold text-rose-400'
+                : (lvl === 'WARNING' ? 'text-sm font-bold text-amber-400' : 'text-sm font-bold text-emerald-400');
+
+            listEl.innerHTML = result.recommendations.map(r => `<li>${r}</li>`).join('');
+
+            const existingIds = new Set(pendingAiDirectives.map(d => d.id));
+            const newItems = (result.directives || [])
+                .filter(d => d && d.title && d.actionType && !existingIds.has(d.id))
+                .map((d, i) => ({
+                    id: d.id || `AI-DIR-${Date.now()}-${i}`,
+                    title: d.title,
+                    rationale: d.rationale || 'Proposed by Gemini corridor safety advisor.',
+                    actionType: d.actionType,
+                    trainId: d.trainId || '',
+                    targetRouteId: d.targetRouteId || '',
+                    maxSpeed: typeof d.maxSpeed === 'number' ? d.maxSpeed : undefined,
+                    segmentId: d.segmentId || '',
+                    state: 'PENDING'
+                }));
+
+            pendingAiDirectives = [...newItems, ...pendingAiDirectives];
+            renderAiDirectivesApprovalList();
+        }
+
+        window.addEventListener('resize', () => renderNetworkCanvas());
+        window.addEventListener('beforeunload', () => persistSnapshotToLocalStorage(true));
+
+        window.onload = async () => {
+            populateBlockSelector();
+            NetworkSim.initTrains();
+            await initSqliteEngine();
+            restoreSimMetaFromLocalStorage();
+            selectBlock(selectedBlockId);
+            NetworkSim.renderFleetUI();
+            renderNetworkCanvas();
+            fetchLiveDatabaseTables();
+        };
+    </script>
+</body>
+</html>
